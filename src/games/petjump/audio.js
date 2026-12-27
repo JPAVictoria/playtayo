@@ -46,6 +46,10 @@ const note = (i, base = 392) => base * 2 ** ((SCALE[i % 5] + 12 * Math.floor(i /
 export const sfx = {
   jump: () => tone(260, { to: 520, dur: 0.12, type: 'sine', vol: 0.12 }),
   airJump: () => tone(420, { to: 880, dur: 0.14, type: 'sine', vol: 0.13 }),
+  dash: () => tone(900, { to: 240, dur: 0.16, type: 'sawtooth', vol: 0.05 }),
+  slam: () => tone(600, { to: 110, dur: 0.2, type: 'triangle', vol: 0.12 }),
+  bounce: () => tone(150, { to: 700, dur: 0.24, type: 'sine', vol: 0.2 }),
+  ban: () => [330, 220].forEach((f, i) => tone(f, { to: f * 0.7, dur: 0.18, type: 'square', vol: 0.06, delay: i * 0.1 })),
   thud: (hard) => tone(hard ? 130 : 170, { to: 60, dur: hard ? 0.2 : 0.09, type: 'sine', vol: hard ? 0.35 : 0.16 }),
   // Each platform higher in a row plays the next note up.
   climb: (streak) => {

@@ -9,7 +9,7 @@ export const HAT_NAMES = { none: 'No hat', beanie: 'Beanie', tophat: 'Top hat', 
 export const ROWS = ['animal', 'color', 'hat'];
 const COLOR_NAMES = ['Papaya', 'Sky', 'Mango', 'Guava', 'Ube', 'Coconut'];
 
-const pose = (animal, color, hat, index, extra) => ({
+export const pose = (animal, color, hat, index, extra) => ({
   animal, color, hat, index, facing: 1, vx: 0, vy: 0, onGround: true, squash: 0, climbing: false, ...extra,
 });
 
@@ -39,14 +39,8 @@ function backdrop(ctx, mood, sunX, sunY) {
 
 const lerpMood = { p: 0 };
 
-/** Title and mode list. The scene moves to the time of day of the highlighted mode. */
-export function drawTitle(ctx, game) {
-  const t = game.clock;
-  const mode = MODES[game.menu];
-  lerpMood.p += (mode.scene - lerpMood.p) * 0.08;
-  const mood = moodAt(lerpMood.p);
-  backdrop(ctx, mood, 930, 270);
-
+// Everyone on a branch.
+function scene(ctx, mood, t) {
   // The branch everyone sits on.
   ctx.fillStyle = 'rgba(35, 27, 84, 0.14)';
   ctx.beginPath();
@@ -68,16 +62,39 @@ export function drawTitle(ctx, game) {
   ANIMAL_ORDER.forEach((animal, i) => {
     const hop = Math.max(0, Math.sin(t * 3.2 - i * 0.9)) ** 3 * 26;
     ctx.save();
-    ctx.translate(700 + i * 138, 434 - hop);
-    ctx.scale(2, 2);
+    ctx.translate(632 + i * 75, 434 - hop);
+    ctx.scale(1.3, 1.3);
     const up = Math.cos(t * 3.2 - i * 0.9) > 0;
-    drawAnimal(ctx, 0, 0, pose(animal, COLORS[[2, 0, 3, 1][i]], ['flower', 'beanie', 'propeller', 'crown'][i], i, { onGround: hop < 2, vy: hop < 2 ? 0 : up ? 200 : -50 }), t);
+    drawAnimal(ctx, 0, 0, pose(animal, ANIMALS[animal].tint, 'none', i, { onGround: hop < 2, vy: hop < 2 ? 0 : up ? 200 : -50 }), t);
     ctx.restore();
   });
+}
+
+/** Catalogue picture. */
+export function drawCover(ctx, t) {
+  const mood = moodAt(0.5);
+  // Zoomed in on the branch; the card already shows the name.
+  ctx.save();
+  ctx.scale(1.86, 1.86);
+  ctx.translate(-577, -175);
+  backdrop(ctx, mood, 930, 270);
+  scene(ctx, mood, t);
+  ctx.restore();
+}
+
+/** Title and mode list. The scene moves to the time of day of the highlighted mode. */
+export function drawTitle(ctx, game) {
+  const t = game.clock;
+  const mode = MODES[game.menu];
+  lerpMood.p += (mode.scene - lerpMood.p) * 0.08;
+  const mood = moodAt(lerpMood.p);
+  backdrop(ctx, mood, 930, 270);
+
+  scene(ctx, mood, t);
 
   // Logo: white cut paper with a hard shadow.
-  text(ctx, 'PlayTayo', 70, 141, 112, 'rgba(35, 27, 84, 0.28)', 'left', 900);
-  text(ctx, 'PlayTayo', 70, 132, 112, '#FFFFFF', 'left', 900);
+  text(ctx, 'PetJump', 70, 141, 112, 'rgba(35, 27, 84, 0.28)', 'left', 900);
+  text(ctx, 'PetJump', 70, 132, 112, '#FFFFFF', 'left', 900);
 
   MODES.forEach((m, i) => {
     const y = 236 + i * 62;
@@ -87,7 +104,15 @@ export function drawTitle(ctx, game) {
   });
   paper(ctx, 60, 496, 470, 92, 14);
   wrap(ctx, mode.blurb, 82, 530, 420, 20);
-  hints(ctx, [['W S', 'or'], ['↑ ↓', 'choose'], ['Enter', 'play'], ['N', game.muted ? 'sound on' : 'sound off']], 62, 690);
+  // How animals are chosen.
+  for (const [k, label] of ['Free pick', 'Draft pick'].entries()) {
+    const on = (k === 1) === game.useDraft;
+    const x = 60 + k * 170;
+    if (on) paper(ctx, x, 602, 158, 44, 13);
+    text(ctx, label, x + 79, 626, 21, on || mood.night < 0.5 ? PALETTE.ink : '#FFFFFF', 'center', on ? 800 : 600);
+  }
+  text(ctx, game.useDraft ? 'Ban two each, then pick' : 'Any animal you like', 412, 626, 18, mood.night < 0.5 ? PALETTE.ink : '#FFFFFF', 'left', 500);
+  hints(ctx, [['↑ ↓', 'mode'], ['← →', 'free or draft'], ['Enter', 'play'], ['N', game.muted ? 'sound on' : 'sound off'], ['Esc', 'all games']], 62, 690);
 }
 
 function wrap(ctx, str, x, y, width, size) {
@@ -154,7 +179,7 @@ export function drawSelect(ctx, game) {
 
     const a = ANIMALS[ANIMAL_ORDER[pick.animal]];
     paper(ctx, cx - 190, 420, 380, 216, 20);
-    text(ctx, a.blurb, cx, 449, 19, '#6A6391', 'center', 500);
+    text(ctx, a.blurb, cx, 449, 18, '#6A6391', 'center', 500);
     const values = [a.name, COLOR_NAMES[pick.color], HAT_NAMES[HATS[pick.hat]]];
     values.forEach((v, r) => {
       const y = 492 + r * 52;

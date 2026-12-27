@@ -25,13 +25,19 @@ export const PLAYER_W = 30;
 export const PLAYER_H = 34;
 
 // Tuning: `jump` is take-off speed in px/s. Max jump height = jump² / (2 * GRAV).
+// `tint` is the colour an animal is shown in before a player picks one.
 export const ANIMALS = {
-  frog: { name: 'Frog', blurb: 'Jumps highest', jump: 1000 },
-  cat: { name: 'Cat', blurb: 'Wall-jumps off the edges', jump: 860, wallJump: true },
-  bunny: { name: 'Bunny', blurb: 'Double jump', jump: 820, doubleJump: 760 },
-  monkey: { name: 'Monkey', blurb: 'Hold jump to climb vines', jump: 850, climb: 240 },
+  frog: { name: 'Frog', blurb: 'Jumps highest', tint: '#63C76B', jump: 1000 },
+  cat: { name: 'Cat', blurb: 'Wall-jumps off the edges', tint: '#FF8A5B', jump: 860, wallJump: true },
+  bunny: { name: 'Bunny', blurb: 'Double jump', tint: '#FF9CC2', jump: 820, doubleJump: 760 },
+  monkey: { name: 'Monkey', blurb: 'Hold jump to climb vines', tint: '#C98B5E', jump: 850, climb: 240 },
+  maya: { name: 'Maya', blurb: 'Hold jump to glide', tint: '#E0604A', jump: 840, glide: 150 },
+  tarsier: { name: 'Tarsier', blurb: 'Press drop in the air to dash', tint: '#D9A95B', jump: 850, dash: 640 },
+  carabao: { name: 'Carabao', blurb: 'Fast, never slips, hard to knock', tint: '#7F8CA8', jump: 820, run: 1.14, sturdy: true },
+  pangolin: { name: 'Pangolin', blurb: 'Press drop in the air to slam and bounce', tint: '#B98A55', jump: 840, slam: 1200, bounce: 1080 },
 };
-export const ANIMAL_ORDER = ['frog', 'cat', 'bunny', 'monkey'];
+export const ANIMAL_ORDER = Object.keys(ANIMALS);
+export const DASH_TIME = 0.15; // seconds a dash ignores gravity and steering
 
 // Level generation limits come from the weakest single jump, so every animal can reach
 // every platform without using its special ability.

@@ -1,9 +1,26 @@
-import GameCanvas from './components/GameCanvas.jsx';
+import Catalogue from './Catalogue.jsx';
+import { GAMES } from './games/index.js';
 
+// Two kinds of page, so plain links and the address bar are enough; no router needed.
 export default function App() {
+  const path = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (path === '/') return <Catalogue />;
+
+  const game = GAMES.find((g) => g.path === path);
+  if (!game) {
+    return (
+      <main className="catalogue">
+        <h1>No game here</h1>
+        <p>
+          <a href="/">See all games</a>
+        </p>
+      </main>
+    );
+  }
   return (
     <main className="stage">
-      <GameCanvas />
+      <title>{`${game.name} | PlayTayo`}</title>
+      <game.Component onExit={() => window.location.assign('/')} />
     </main>
   );
 }

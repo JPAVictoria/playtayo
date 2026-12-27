@@ -1,8 +1,8 @@
 // Checks that every platform is reachable by every animal, using the real physics.
 // Run: npm run check
-import { ANIMAL_ORDER, GAP_DX, GAP_DY, STEP, VIEW_W } from '../src/game/constants.js';
-import { makePlayer, stepPlayer } from '../src/game/physics.js';
-import { makeWorld, extend, worstGap } from '../src/game/world.js';
+import { ANIMAL_ORDER, GAP_DX, GAP_DY, STEP, VIEW_W } from '../src/games/petjump/constants.js';
+import { makePlayer, stepPlayer } from '../src/games/petjump/physics.js';
+import { makeWorld, extend, worstGap } from '../src/games/petjump/world.js';
 
 let failures = 0;
 const fail = (msg) => {

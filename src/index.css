@@ -2,6 +2,14 @@
   box-sizing: border-box;
 }
 
+:root {
+  --ink: #231b54;
+  --night: #3a2f7d;
+  --mango: #ffb627;
+  --paper: #ffffff;
+  font-family: 'Grandstander Variable', 'Trebuchet MS', sans-serif;
+}
+
 html,
 body,
 #root {
@@ -10,14 +18,15 @@ body,
 }
 
 body {
-  background: #231b54;
-  overflow: hidden;
+  background: var(--ink);
 }
 
+/* A game, scaled to fit the window. */
 .stage {
   display: grid;
   place-items: center;
   height: 100%;
+  overflow: hidden;
 }
 
 .game {
@@ -25,4 +34,135 @@ body {
   width: min(100vw, calc(100vh * 16 / 9));
   aspect-ratio: 16 / 9;
   outline: none;
+}
+
+/* Catalogue: sheets of night-blue paper stepping out from a moon in the corner. */
+.catalogue {
+  min-height: 100%;
+  padding: clamp(28px, 6vw, 72px) clamp(20px, 7vw, 104px);
+  color: var(--paper);
+  background:
+    radial-gradient(
+      circle at calc(100% - 90px) 70px,
+      #fff1d6 0 88px,
+      #6b5fae 89px 210px,
+      #574a9b 211px 370px,
+      #483c8c 371px 580px,
+      transparent 581px
+    )
+    var(--night);
+}
+
+.catalogue h1 {
+  margin: 0;
+  font-size: clamp(3.4rem, 10vw, 7rem);
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 0.07em 0 var(--ink);
+}
+
+.catalogue header p {
+  margin: 0.5rem 0 0;
+  font-size: 1.35rem;
+  font-weight: 500;
+}
+
+.catalogue p a {
+  color: var(--mango);
+  font-size: 1.35rem;
+}
+
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
+  gap: 36px;
+  max-width: 1160px;
+  margin: clamp(32px, 5vw, 56px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: block;
+  overflow: hidden;
+  border-radius: 24px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 10px 0 var(--ink);
+  text-decoration: none;
+  transition:
+    transform 0.16s ease-out,
+    box-shadow 0.16s ease-out;
+}
+
+.card:hover,
+.card:focus-visible {
+  transform: translateY(-6px);
+  box-shadow: 0 16px 0 var(--ink);
+}
+
+.card:active {
+  transform: translateY(6px);
+  box-shadow: 0 4px 0 var(--ink);
+}
+
+.card:focus-visible,
+.catalogue p a:focus-visible {
+  outline: 5px solid var(--mango);
+  outline-offset: 4px;
+}
+
+.card-cover {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.card-body {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 20px 24px 22px;
+}
+
+.card-text {
+  flex: 1;
+  font-size: 1.05rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.card-name {
+  display: block;
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.card-play {
+  padding: 13px 24px 9px;
+  border-radius: 14px;
+  background: var(--mango);
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.more {
+  margin: 40px 0 0;
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+@media (max-width: 760px) {
+  .catalogue {
+    background:
+      radial-gradient(circle at 100% 0, #fff1d6 0 44px, #6b5fae 45px 110px, #574a9b 111px 210px, #483c8c 211px 340px, transparent 341px)
+      var(--night);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
 }

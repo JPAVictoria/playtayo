@@ -2,6 +2,7 @@ import {
   ANIMALS,
   AIR_ACCEL,
   COYOTE,
+  DASH_TIME,
   DROP_TIME,
   FALL_GRAV,
   GRAV,
@@ -36,6 +37,10 @@ export function makePlayer(index, animal, color, x) {
     jumpBuf: 0,
     airJumps: 0,
     dropT: 0,
+    dashes: 1, // Tarsier: one dash per jump
+    dashT: 0,
+    slamming: false, // Pangolin: curled up and dropping
+    gliding: false, // Maya
     wallLock: 0,
     jumping: false,
     climbing: false,
@@ -76,6 +81,7 @@ export function stepPlayer(pl, world, pad, dt) {
   pl.coyote = pl.onGround ? COYOTE : Math.max(0, pl.coyote - dt);
   pl.jumpBuf = pad.jumpPressed ? JUMP_BUFFER : Math.max(0, pl.jumpBuf - dt);
   pl.dropT = Math.max(0, pl.dropT - dt);
+  pl.dashT = Math.max(0, pl.dashT - dt);
   pl.wallLock = Math.max(0, pl.wallLock - dt);
   pl.squash = Math.max(0, pl.squash - dt * 1.5);
 
@@ -86,8 +92,8 @@ export function stepPlayer(pl, world, pad, dt) {
   const dir = (pad.right ? 1 : 0) - (pad.left ? 1 : 0);
   if (dir && !pl.wallLock) pl.facing = dir;
   let accel = pl.onGround ? GROUND_ACCEL : AIR_ACCEL;
-  if (pl.onGround && pl.ground && pl.ground.type === 'leaf') accel *= SLIP_FACTOR;
-  if (!pl.wallLock) pl.vx = approach(pl.vx, dir * RUN_SPEED * pl.speedMul, accel * dt);
+  if (pl.onGround && pl.ground && pl.ground.type === 'leaf' && !a.sturdy) accel *= SLIP_FACTOR;
+  if (!pl.wallLock) pl.vx = approach(pl.vx, dir * RUN_SPEED * (a.run ?? 1) * pl.speedMul, accel * dt);
 
   // Drop through a branch.
   if (pad.downPressed && pl.onGround && pl.ground && pl.ground.type !== 'ground') {
@@ -96,6 +102,21 @@ export function stepPlayer(pl, world, pad, dt) {
     pl.coyote = 0;
     pl.vy = -60;
     pl.events.push('drop');
+  } else if (pad.downPressed && !pl.onGround && a.dash && pl.dashes > 0) {
+    // Tarsier: a flat burst in the direction it's facing.
+    pl.dashes -= 1;
+    pl.dashT = DASH_TIME;
+    pl.wallLock = DASH_TIME;
+    pl.vx = pl.facing * a.dash;
+    pl.vy = 0;
+    pl.jumping = false;
+    pl.events.push('dash');
+  } else if (pad.downPressed && !pl.onGround && a.slam && !pl.slamming) {
+    // Pangolin: drop hard, then bounce off whatever it hits.
+    pl.slamming = true;
+    pl.vy = -a.slam;
+    pl.jumping = false;
+    pl.events.push('slam');
   }
 
   // Monkey: hold jump on a vine to climb.
@@ -146,10 +167,17 @@ export function stepPlayer(pl, world, pad, dt) {
   if (pl.vy <= 0) pl.jumping = false;
 
   // Gravity, with a slow slide for the Cat when pushing into a wall.
-  if (!pl.climbing) {
+  pl.gliding = false;
+  if (pl.dashT > 0) {
+    pl.vy = Math.max(0, pl.vy);
+  } else if (!pl.climbing) {
     pl.vy = Math.max(-MAX_FALL, pl.vy - GRAV * (pl.vy < 0 ? FALL_GRAV : 1) * dt);
     const wall = wallSide(pl);
     if (a.wallJump && wall && dir === wall && pl.vy < -220) pl.vy = -220;
+    if (a.glide && pad.jump && pl.vy < -a.glide) {
+      pl.vy = -a.glide;
+      pl.gliding = true;
+    }
   }
 
   // Move and collide.
@@ -187,6 +215,13 @@ export function stepPlayer(pl, world, pad, dt) {
         pl.squash = Math.min(0.28, -fallSpeed / 3400);
         pl.landSpeed = -fallSpeed;
         pl.events.push('land');
+      }
+      pl.dashes = 1;
+      if (pl.slamming) {
+        pl.slamming = false;
+        pl.onGround = false;
+        pl.vy = a.bounce;
+        pl.events.push('bounce');
       }
     }
   }

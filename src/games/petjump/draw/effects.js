@@ -38,6 +38,15 @@ export function react(fx, pl) {
     } else if (e === 'doublejump' || e === 'walljump') {
       sfx.airJump();
       ring(fx, pl.index, pl.x, pl.y, '#FFFFFF', 34);
+    } else if (e === 'dash') {
+      sfx.dash();
+      ring(fx, pl.index, pl.x, pl.y + 20, '#FFFFFF', 44);
+    } else if (e === 'slam') {
+      sfx.slam();
+    } else if (e === 'bounce') {
+      sfx.bounce();
+      ring(fx, pl.index, pl.x, pl.y, PALETTE.mango, 70);
+      fx.shake[pl.index] = 6;
     } else if (e === 'land') {
       const power = Math.min(1, pl.landSpeed / 900);
       const hard = pl.landSpeed > 950;

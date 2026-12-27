@@ -1,4 +1,4 @@
-import { PX_PER_M } from './constants.js';
+import { ANIMALS, PX_PER_M } from './constants.js';
 import { sfx } from './audio.js';
 
 // Each mode is a plain object:
@@ -146,10 +146,11 @@ export const MODES = [
         m.safe = 1.4;
         // The old holder is bumped away and briefly stunned, giving the thief a head start.
         const away = king.x >= rival.x ? 1 : -1;
-        king.vx = away * 300;
-        king.vy = 330;
+        const sturdy = ANIMALS[king.animal].sturdy;
+        king.vx = away * (sturdy ? 120 : 300);
+        king.vy = sturdy ? 120 : 330;
         king.onGround = false;
-        king.stun = 0.45;
+        king.stun = sturdy ? 0.1 : 0.45;
         rival.events.push('steal-crown');
       }
       return null;

@@ -1,10 +1,12 @@
 import { ANIMAL_ORDER, COLORS, HATS, STEP, VIEW_H, VIEW_W } from './constants.js';
 import { isMuted, sfx, toggleMute, unlockAudio } from './audio.js';
 import { loadBest, saveBest } from './best.js';
+import { confirm, currentTurn, makeDraft, moveCursor, pickedBy, tickDraft } from './draft.js';
 import { MODES } from './modes.js';
 import { makePlayer, stepPlayer } from './physics.js';
 import { extend, makeWorld, updateMovers } from './world.js';
 import { drawAnimal, drawCrown, drawGhost } from './draw/animal.js';
+import { drawDraft } from './draw/draft.js';
 import { celebrate, dipOf, drawConfetti, drawEffects, drawTrail, HOT_STREAK, makeEffects, react, updateEffects } from './draw/effects.js';
 import { drawCountdown, drawDivider, drawMarker, drawPause, drawTag, drawTimer, drawWinner } from './draw/hud.js';
 import { drawSelect, drawTitle, hints, ROWS } from './draw/menu.js';
@@ -28,7 +30,8 @@ const COUNT_STEP = 0.65; // seconds per countdown number
 const PANEL_DELAY = 1.3; // seconds to watch the finish before the result panel
 const IDLE_PAD = Object.freeze({});
 
-// Screens: 'title' (pick a mode) -> 'select' (pick characters) -> 'match'.
+// Screens: 'title' (pick a mode) -> 'draft' (if chosen: bans and picks)
+// -> 'select' (animal, colour, hat) -> 'match'.
 export function createGame(input) {
   return {
     input,
@@ -36,6 +39,8 @@ export function createGame(input) {
     clock: 0, // real time, for menus
     menu: 0, // index into MODES
     muted: false,
+    useDraft: false,
+    draft: null, // set while the current match uses draft pick
     picks: [
       { animal: 2, color: 0, hat: 0, row: 0, ready: false, pop: 0 },
       { animal: 0, color: 1, hat: 0, row: 0, ready: false, pop: 0 },
@@ -84,15 +89,54 @@ const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
 
 function titleKey(game, code) {
+  if (code === 'Escape') {
+    game.exit(); // back to the catalogue
+    return;
+  }
   const n = MODES.length;
   const move = DOWN.includes(code) ? 1 : UP.includes(code) ? -1 : 0;
   if (move) {
     game.menu = (game.menu + move + n) % n;
     sfx.move();
+  } else if (LEFT.includes(code) || RIGHT.includes(code)) {
+    game.useDraft = !game.useDraft;
+    sfx.move();
   } else if (code === 'Enter' || code === 'Space') {
-    game.screen = 'select';
-    for (const p of game.picks) p.ready = false;
+    game.draft = game.useDraft ? makeDraft() : null;
+    game.screen = game.useDraft ? 'draft' : 'select';
+    for (const p of game.picks) Object.assign(p, { ready: false, row: 0 });
     sfx.confirm();
+  }
+}
+
+function lockIn(game) {
+  const turn = confirm(game.draft);
+  if (!turn) return;
+  if (turn.kind === 'ban') sfx.ban();
+  else sfx.grab();
+}
+
+// Only the player whose turn it is can act.
+function draftKey(game, code) {
+  if (code === 'Escape' || code === 'KeyM') {
+    game.screen = 'title';
+    return;
+  }
+  const turn = currentTurn(game.draft);
+  if (!turn) return;
+  if (code === LEFT[turn.who] || code === RIGHT[turn.who]) {
+    moveCursor(game.draft, code === RIGHT[turn.who] ? 1 : -1);
+    sfx.move();
+  } else if (code === UP[turn.who]) lockIn(game);
+}
+
+function updateDraft(game, dt) {
+  const result = tickDraft(game.draft, dt);
+  if (result === 'timeout') lockIn(game);
+  else if (result === 'done') {
+    // On to colour and hat; the drafted animal is locked.
+    game.picks.forEach((p, i) => Object.assign(p, { animal: pickedBy(game.draft, i), row: 1 }));
+    game.screen = 'select';
   }
 }
 
@@ -107,7 +151,7 @@ function selectKey(game, code) {
       sfx.confirm();
     } else if (code === DOWN[i]) {
       if (pick.ready) pick.ready = false;
-      else pick.row = (pick.row + 1) % ROWS.length;
+      else pick.row = (pick.row + 1) % ROWS.length || (game.draft ? 1 : 0);
       sfx.move();
     } else if (!pick.ready && (code === LEFT[i] || code === RIGHT[i])) {
       const d = code === RIGHT[i] ? 1 : -1;
@@ -137,6 +181,7 @@ function handleKeys(game) {
       toggleMute();
       game.muted = isMuted();
     } else if (game.screen === 'title') titleKey(game, code);
+    else if (game.screen === 'draft') draftKey(game, code);
     else if (game.screen === 'select') selectKey(game, code);
     else matchKey(game, code);
   }
@@ -194,6 +239,7 @@ export function frame(game, dt) {
   game.clock += dt;
   handleKeys(game);
   if (game.screen !== 'match') {
+    if (game.screen === 'draft') updateDraft(game, dt);
     for (const p of game.picks) p.pop = Math.max(0, p.pop - dt * 6);
     game.input.clearPressed();
     return;
@@ -272,7 +318,7 @@ function drawView(ctx, game, i) {
   drawAnimal(ctx, pl.x, feet(pl), pl, game.t);
   if (mode.id === 'crown' && m.holder !== null) {
     const king = game.players[m.holder];
-    drawCrown(ctx, king.x, feet(king) - (king.hat === 'none' && king.animal !== 'bunny' ? 72 : 98), 1.5);
+    drawCrown(ctx, king.x, feet(king) - (king.hat === 'none' && !['bunny', 'carabao'].includes(king.animal) ? 72 : 98), 1.5);
   }
   if (m.water !== undefined) drawWater(ctx, sy(m.water, camY), game.t);
   drawEffects(ctx, fx, i, camY);
@@ -292,6 +338,7 @@ function drawView(ctx, game, i) {
 
 export function render(game, ctx) {
   if (game.screen === 'title') drawTitle(ctx, game);
+  else if (game.screen === 'draft') drawDraft(ctx, game);
   else if (game.screen === 'select') drawSelect(ctx, game);
   else {
     drawView(ctx, game, 0);

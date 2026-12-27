@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react';
-import '@fontsource-variable/grandstander';
-import { CANVAS_H, CANVAS_W, FONT } from '../game/constants.js';
-import { createInput } from '../game/input.js';
-import { createGame, frame, render } from '../game/game.js';
+import { CANVAS_H, CANVAS_W, FONT } from './constants.js';
+import { createInput } from './input.js';
+import { createGame, frame, render } from './game.js';
 
 // Owns the canvas and the single game loop. All per-frame state lives in the game object,
 // never in React state. Cleanup cancels the frame and removes every listener, so Strict
 // Mode's mount-unmount-mount in development leaves exactly one loop running.
-export default function GameCanvas() {
+export default function PetJump({ onExit }) {
   const canvasRef = useRef(null);
+  const exitRef = useRef(onExit);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -22,6 +22,7 @@ export default function GameCanvas() {
 
     const input = createInput(window);
     const game = createGame(input);
+    game.exit = () => exitRef.current();
     let raf = 0;
     let last = performance.now();
 

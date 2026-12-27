@@ -64,6 +64,25 @@ function eye(ctx, x, y, r, blink, wide) {
   ctx.fill();
 }
 
+// Overlapping cut-paper scales inside an ellipse, for the Pangolin.
+function scales(ctx, cx, cy, rx, ry, fill, line) {
+  ctx.save();
+  ellipse(ctx, cx, cy, rx, ry);
+  ctx.clip();
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 1;
+  for (let row = 3; row >= -3; row--) {
+    for (let col = -4; col <= 4; col++) {
+      ctx.beginPath();
+      ctx.arc(cx + (col + (row % 2 ? 0.5 : 0)) * 7.5, cy + row * 5.2, 4.6, 0, Math.PI);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
 function drawHat(ctx, hat, y, color, t) {
   const line = PALETTE.ink;
   if (hat === 'beanie') {
@@ -145,6 +164,17 @@ export function drawAnimal(ctx, x, y, look, t) {
   ctx.scale(SCALE * (1 + s) * (look.facing < 0 ? -1 : 1), SCALE * (1 - s)); // everything below faces right
   ctx.rotate(running ? 0.07 : 0);
 
+  if (look.slamming) {
+    // Curled into a spinning ball.
+    ctx.translate(0, -16);
+    ctx.rotate(t * 22);
+    ellipse(ctx, 0, 0, 16.5, 16.5);
+    shape(ctx, color, line);
+    scales(ctx, 0, 0, 15.5, 15.5, shade, line);
+    ctx.restore();
+    return;
+  }
+
   // Tails, behind everything.
   if (animal === 'cat') {
     const sw = Math.sin(t * 2.6) * 4;
@@ -162,6 +192,41 @@ export function drawAnimal(ctx, x, y, look, t) {
   } else if (animal === 'bunny') {
     ellipse(ctx, -12, -8, 5.5, 5.5);
     shape(ctx, '#FFFFFF', line);
+  } else if (animal === 'maya') {
+    for (const a of [0.55, 0.2]) {
+      ellipse(ctx, -16, -9 - a * 6, 9, 3.6, a);
+      shape(ctx, shade, line);
+    }
+  } else if (animal === 'tarsier') {
+    const sw = Math.sin(t * 2.4) * 3;
+    tail(ctx, 2.4, shade, line, () => {
+      ctx.moveTo(-8, -6);
+      ctx.bezierCurveTo(-26, 2, -30 + sw, -14, -25 + sw, -32);
+    });
+    ellipse(ctx, -25 + sw, -34, 3.6, 5.5);
+    shape(ctx, shade, line);
+  } else if (animal === 'carabao') {
+    const sw = Math.sin(t * 3) * 3;
+    tail(ctx, 2.4, color, line, () => {
+      ctx.moveTo(-10, -12);
+      ctx.quadraticCurveTo(-20, -12, -20 + sw, -2);
+    });
+    ellipse(ctx, -20 + sw, -1, 3, 4);
+    shape(ctx, line, line);
+  } else if (animal === 'pangolin') {
+    ctx.beginPath();
+    ctx.moveTo(-4, -16);
+    ctx.quadraticCurveTo(-24, -14, -31, -2);
+    ctx.quadraticCurveTo(-18, 1, -4, -2);
+    ctx.closePath();
+    shape(ctx, shade, line);
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    for (const x of [-12, -18, -24]) {
+      ctx.moveTo(x, -13 - (x + 12) * 0.45);
+      ctx.quadraticCurveTo(x - 4, -6, x, -1);
+    }
+    ctx.stroke();
   }
 
   // Legs: swing while running, trail while rising, spread while falling.
@@ -187,6 +252,18 @@ export function drawAnimal(ctx, x, y, look, t) {
     if (look.climbing) hand = [side * 5, -42 + reach * side];
     else if (falling) hand = [side * 19, -23];
     else if (rising) hand = [side * 17, -17];
+    if (animal === 'maya') {
+      // Wings: folded on the ground, beating in the air, held flat while gliding.
+      const beat = look.gliding ? -0.35 + Math.sin(t * 5) * 0.06 : onGround ? 1.1 : Math.sin(t * 24) * 0.5 - 0.3;
+      ctx.save();
+      ctx.translate(side * 9, -15);
+      ctx.scale(side, 1);
+      ctx.rotate(beat);
+      ellipse(ctx, onGround ? 6 : 11, 0, onGround ? 8 : 14, 5.5);
+      shape(ctx, shade, line);
+      ctx.restore();
+      continue;
+    }
     limb(ctx, side * 9, -13, hand[0], hand[1], 4, color, line);
   }
 
@@ -229,6 +306,37 @@ export function drawAnimal(ctx, x, y, look, t) {
       ctx.fillStyle = pale;
       ctx.fill();
     }
+  } else if (animal === 'maya') {
+    // A little crest.
+    for (const [dx, a] of [[-5, -0.5], [0, -0.1], [5, 0.35]]) {
+      ellipse(ctx, dx - 1, HEAD_Y - 13, 2.8, 6.5, a);
+      shape(ctx, shade, line);
+    }
+  } else if (animal === 'tarsier') {
+    for (const side of [-1, 1]) {
+      ellipse(ctx, side * 14.5, HEAD_Y - 9, 6, 8, side * 0.7);
+      shape(ctx, color, line);
+      ellipse(ctx, side * 14.5, HEAD_Y - 9, 3, 5, side * 0.7);
+      ctx.fillStyle = pale;
+      ctx.fill();
+    }
+  } else if (animal === 'carabao') {
+    for (const side of [-1, 1]) {
+      ellipse(ctx, side * 18, HEAD_Y + 1, 6, 3.4, side * 0.35);
+      shape(ctx, color, line);
+      // Wide horns sweeping out and up.
+      ctx.beginPath();
+      ctx.moveTo(side * 8, HEAD_Y - 11);
+      ctx.quadraticCurveTo(side * 24, HEAD_Y - 9, side * 25, HEAD_Y - 25);
+      ctx.quadraticCurveTo(side * 19, HEAD_Y - 15, side * 11, HEAD_Y - 4);
+      ctx.closePath();
+      shape(ctx, '#FFF0D0', line);
+    }
+  } else if (animal === 'pangolin') {
+    for (const side of [-1, 1]) {
+      ellipse(ctx, side * 15, HEAD_Y - 3, 3.6, 4.6);
+      shape(ctx, pale, line);
+    }
   } else {
     // Frog eye domes.
     for (const side of [-1, 1]) {
@@ -265,15 +373,34 @@ export function drawAnimal(ctx, x, y, look, t) {
       ellipse(ctx, side * 9 + 0.8, eyeY, 5.4, 5.4);
       ctx.fill();
     }
+  } else if (animal === 'pangolin') {
+    // Scaly cap over a pale face with a pointed snout.
+    scales(ctx, 0, HEAD_Y, 15.5, 12, shade, line);
+    ctx.fillStyle = pale;
+    ellipse(ctx, 3.5, HEAD_Y + 3.5, 12, 8.5);
+    ctx.fill();
+  } else if (animal === 'carabao') {
+    ctx.fillStyle = pale;
+    ellipse(ctx, 4, HEAD_Y + 6, 11, 6);
+    ctx.fill();
   } else {
     ctx.fillStyle = pale;
-    ellipse(ctx, 4, HEAD_Y + 5.5, 7.5, 5);
+    ellipse(ctx, 4, HEAD_Y + 5.5, animal === 'maya' ? 10 : 7.5, 5);
     ctx.fill();
   }
 
-  const [e1, e2] = isFrog ? [-7, 11] : [-3, 10];
-  eye(ctx, e1, eyeY, isFrog ? 3.6 : 4, blink, falling);
-  eye(ctx, e2, eyeY, isFrog ? 3.6 : 4, blink, falling);
+  const huge = animal === 'tarsier';
+  const [e1, e2] = isFrog ? [-7, 11] : huge ? [-5, 10.5] : [-3, 10];
+  const er = isFrog ? 3.6 : huge ? 5.6 : 4;
+  if (huge) {
+    // Tarsier: enormous amber eyes.
+    for (const ex of [e1, e2]) {
+      ellipse(ctx, ex, eyeY, 7.2, 7.6);
+      shape(ctx, '#FFD98A', line);
+    }
+  }
+  eye(ctx, e1, eyeY, er, blink, falling);
+  eye(ctx, e2, eyeY, er, blink, falling);
 
   // Cheeks, nose, mouth.
   ctx.fillStyle = 'rgba(240, 67, 122, 0.38)';
@@ -281,7 +408,24 @@ export function drawAnimal(ctx, x, y, look, t) {
     ellipse(ctx, cx, HEAD_Y + (isFrog ? 2 : 5), 2.8, 1.9);
     ctx.fill();
   }
-  if (!isFrog) {
+  if (animal === 'maya') {
+    ctx.beginPath();
+    ctx.moveTo(0, HEAD_Y + 2);
+    ctx.quadraticCurveTo(5, HEAD_Y, 9, HEAD_Y + 2);
+    ctx.lineTo(5, HEAD_Y + (falling ? 11 : 9));
+    ctx.closePath();
+    shape(ctx, PALETTE.mango, line);
+    drawHat(ctx, hat, hatY, color, t);
+    ctx.restore();
+    return; // the beak replaces nose and mouth
+  }
+  if (animal === 'carabao') {
+    ctx.fillStyle = line;
+    for (const nx of [0.5, 7.5]) {
+      ellipse(ctx, nx, HEAD_Y + 4, 1.4, 1.8);
+      ctx.fill();
+    }
+  } else if (!isFrog) {
     ctx.fillStyle = animal === 'monkey' ? line : PALETTE.pink;
     ellipse(ctx, 4, HEAD_Y + 3, 2, 1.5);
     ctx.fill();
