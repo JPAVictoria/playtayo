@@ -10,11 +10,12 @@ export const PX_PER_M = 40;
 // Physics runs at a fixed 120 steps per second.
 export const STEP = 1 / 120;
 export const GRAV = 2400;
+export const FALL_GRAV = 1.25; // extra gravity on the way down, for a snappier jump
 export const MAX_FALL = 1300;
 export const RUN_SPEED = 300;
-export const GROUND_ACCEL = 2600;
-export const AIR_ACCEL = 1600;
-export const SLIP_FACTOR = 0.12; // grip multiplier on slippery leaves
+export const GROUND_ACCEL = 3600;
+export const AIR_ACCEL = 2000;
+export const SLIP_FACTOR = 0.09; // grip multiplier on slippery leaves
 export const COYOTE = 0.08; // seconds you can still jump after walking off an edge
 export const JUMP_BUFFER = 0.12; // seconds a jump press is remembered before landing
 export const JUMP_CUT = 0.5; // releasing jump early cuts upward speed by this factor
@@ -43,16 +44,13 @@ export const COLORS = ['#FF8A5B', '#5B8CFF', '#FFD23F', '#FF7EB6', '#A67CFF', '#
 export const HATS = ['none', 'beanie', 'tophat', 'crown', 'propeller', 'flower'];
 
 export const PALETTE = {
-  bark: '#6B4A3A',
-  barkDark: '#523829',
-  barkLight: '#8C624D',
-  leaf: '#4FA36B',
-  leafDark: '#2F7D5B',
-  acorn: '#E9A23B',
-  water: '#2BB3B1',
-  warn: '#E5484D',
-  cream: '#FFF4E0',
-  ink: '#2A1E2E',
+  bark: '#5A3A4A',
+  barkDark: '#43293A',
+  leaf: '#5CC98A',
+  leafDark: '#1F8A5B',
+  mango: '#FFB627',
+  pink: '#F0437A',
+  ink: '#231B54',
 };
 
-export const FONT = '"Fredoka", "Trebuchet MS", "Avenir Next Rounded", sans-serif';
+export const FONT = '"Grandstander Variable", "Trebuchet MS", sans-serif';

@@ -3,6 +3,7 @@ import {
   AIR_ACCEL,
   COYOTE,
   DROP_TIME,
+  FALL_GRAV,
   GRAV,
   GROUND_ACCEL,
   JUMP_BUFFER,
@@ -39,6 +40,11 @@ export function makePlayer(index, animal, color, x) {
     jumping: false,
     climbing: false,
     squash: 0,
+    landSpeed: 0,
+    speedMul: 1,
+    stun: 0, // seconds without control
+    streak: 0, // platforms climbed in a row without falling
+    lastLand: 0, // height of the last landing
     events: [], // things that happened this step, e.g. 'jump', 'land' (for sound/effects)
   };
 }
@@ -71,7 +77,7 @@ export function stepPlayer(pl, world, pad, dt) {
   pl.jumpBuf = pad.jumpPressed ? JUMP_BUFFER : Math.max(0, pl.jumpBuf - dt);
   pl.dropT = Math.max(0, pl.dropT - dt);
   pl.wallLock = Math.max(0, pl.wallLock - dt);
-  pl.squash = Math.max(0, pl.squash - dt);
+  pl.squash = Math.max(0, pl.squash - dt * 1.5);
 
   // Ride moving logs.
   if (pl.onGround && pl.ground && pl.ground.dx) pl.x += pl.ground.dx;
@@ -81,7 +87,7 @@ export function stepPlayer(pl, world, pad, dt) {
   if (dir && !pl.wallLock) pl.facing = dir;
   let accel = pl.onGround ? GROUND_ACCEL : AIR_ACCEL;
   if (pl.onGround && pl.ground && pl.ground.type === 'leaf') accel *= SLIP_FACTOR;
-  if (!pl.wallLock) pl.vx = approach(pl.vx, dir * RUN_SPEED, accel * dt);
+  if (!pl.wallLock) pl.vx = approach(pl.vx, dir * RUN_SPEED * pl.speedMul, accel * dt);
 
   // Drop through a branch.
   if (pad.downPressed && pl.onGround && pl.ground && pl.ground.type !== 'ground') {
@@ -141,7 +147,7 @@ export function stepPlayer(pl, world, pad, dt) {
 
   // Gravity, with a slow slide for the Cat when pushing into a wall.
   if (!pl.climbing) {
-    pl.vy = Math.max(-MAX_FALL, pl.vy - GRAV * dt);
+    pl.vy = Math.max(-MAX_FALL, pl.vy - GRAV * (pl.vy < 0 ? FALL_GRAV : 1) * dt);
     const wall = wallSide(pl);
     if (a.wallJump && wall && dir === wall && pl.vy < -220) pl.vy = -220;
   }
@@ -178,7 +184,8 @@ export function stepPlayer(pl, world, pad, dt) {
       pl.airJumps = a.doubleJump ? 1 : 0; // Bunny keeps its double jump after walking off an edge
       pl.climbing = false;
       if (!wasOnGround) {
-        pl.squash = Math.min(0.18, -fallSpeed / 5000);
+        pl.squash = Math.min(0.28, -fallSpeed / 3400);
+        pl.landSpeed = -fallSpeed;
         pl.events.push('land');
       }
     }

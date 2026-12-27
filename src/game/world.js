@@ -28,6 +28,9 @@ export function worstGap(a, b) {
  * layout is identical for both.
  * opts.limit: height of the nest (Time Race). Omit for an endless tree.
  * opts.shrinkFrom: height where branches start getting narrower (Last One Standing).
+ * opts.cap: stop generating at this height, for small arena trees.
+ * opts.sky: { from, to, span } time of day at the ground and at height `span`.
+ * opts.plainLanterns: false hides the decorative lanterns.
  */
 export function makeWorld(seed, opts = {}) {
   const ground = { type: 'ground', x: 0, w: VIEW_W, y: 0 };
@@ -42,14 +45,17 @@ export function makeWorld(seed, opts = {}) {
     limit: opts.limit ?? Infinity,
     shrinkFrom: opts.shrinkFrom ?? Infinity,
     nest: null,
+    cap: opts.cap ?? Infinity,
+    sky: opts.sky ?? { from: 0, to: 1, span: 6000 },
+    plainLanterns: opts.plainLanterns ?? true,
   };
-  extend(world, 1600);
+  extend(world, 1800);
   return world;
 }
 
 // Generate platforms until the chain reaches `toY` (or the nest).
 export function extend(world, toY) {
-  while (world.last.y < toY && !world.nest) {
+  while (world.last.y < Math.min(toY, world.cap) && !world.nest) {
     if (world.last.y + GAP_DY >= world.limit) addNest(world);
     else addNext(world);
   }

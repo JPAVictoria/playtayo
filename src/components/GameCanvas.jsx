@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { CANVAS_H, CANVAS_W } from '../game/constants.js';
+import '@fontsource-variable/grandstander';
+import { CANVAS_H, CANVAS_W, FONT } from '../game/constants.js';
 import { createInput } from '../game/input.js';
 import { createGame, frame, render } from '../game/game.js';
 
@@ -15,6 +16,9 @@ export default function GameCanvas() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = CANVAS_W * dpr;
     canvas.height = CANVAS_H * dpr;
+
+    // Canvas text doesn't trigger web font loading by itself; the fallback shows until it's ready.
+    document.fonts.load(`700 20px ${FONT}`).catch(() => {});
 
     const input = createInput(window);
     const game = createGame(input);
@@ -32,7 +36,10 @@ export default function GameCanvas() {
     raf = requestAnimationFrame(loop);
 
     // Dev-only check: type window.__playtayoLoops in the console; it should be 1.
-    if (import.meta.env.DEV) window.__playtayoLoops = (window.__playtayoLoops || 0) + 1;
+    if (import.meta.env.DEV) {
+      window.__playtayoLoops = (window.__playtayoLoops || 0) + 1;
+      window.__playtayo = game; // dev-only, for inspecting and testing
+    }
 
     return () => {
       cancelAnimationFrame(raf);
