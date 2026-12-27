@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import Catalogue from './Catalogue.jsx';
 import { GAMES } from './games/index.js';
 
@@ -20,7 +21,9 @@ export default function App() {
   return (
     <main className="stage">
       <title>{`${game.name} | PlayTayo`}</title>
-      <game.Component onExit={() => window.location.assign('/')} />
+      <Suspense fallback={null}>
+        <game.Component onExit={() => window.location.assign('/')} />
+      </Suspense>
     </main>
   );
 }

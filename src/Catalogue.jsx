@@ -71,7 +71,7 @@ export default function Catalogue() {
     <main className="catalogue">
       <header>
         <h1>PlayTayo</h1>
-        <p>Games for two players on one keyboard.</p>
+        <p>Small games for one keyboard, alone or together.</p>
       </header>
       <ul className="shelf">
         {GAMES.map((game) => (
