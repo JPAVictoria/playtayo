@@ -1,86 +1,97 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GAMES } from './games/index.js';
 
-// The picture stands still until the card is hovered or focused, then plays.
-function Cover({ draw, cardRef }) {
+const SCALE = 2; // pictures are drawn at 1280x720; this keeps them sharp when they fill the window
+
+// The picture stands still until its panel is open, then plays.
+function Cover({ draw, focus, playing }) {
   const ref = useRef(null);
+  const time = useRef(0);
 
   useEffect(() => {
-    const canvas = ref.current;
-    const card = cardRef.current;
-    const ctx = canvas.getContext('2d');
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ctx = ref.current.getContext('2d');
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+    draw(ctx, time.current);
+    if (!playing || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined;
+
+    let last = performance.now();
     let raf = 0;
-    let t = 0;
-    let last = 0;
-
     const loop = (now) => {
-      t += Math.min(0.1, (now - last) / 1000);
+      time.current += Math.min(0.1, Math.max(0, now - last) / 1000);
       last = now;
-      draw(ctx, t);
+      draw(ctx, time.current);
       raf = requestAnimationFrame(loop);
     };
-    const start = () => {
-      if (raf || still) return;
-      last = performance.now();
-      raf = requestAnimationFrame(loop);
-    };
-    const stop = () => {
-      cancelAnimationFrame(raf);
-      raf = 0;
-    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [draw, playing]);
 
-    draw(ctx, 0);
-    // Draw again once the web font is in, or the title would keep the fallback font.
-    let alive = true;
-    document.fonts.load('900 100px "Grandstander Variable"').then(() => alive && draw(ctx, t), () => {});
-
-    const on = ['pointerenter', 'focus'];
-    const off = ['pointerleave', 'blur'];
-    on.forEach((e) => card.addEventListener(e, start));
-    off.forEach((e) => card.addEventListener(e, stop));
-    return () => {
-      alive = false;
-      stop();
-      on.forEach((e) => card.removeEventListener(e, start));
-      off.forEach((e) => card.removeEventListener(e, stop));
-    };
-  }, [draw, cardRef]);
-
-  return <canvas ref={ref} className="card-cover" width={1280} height={720} aria-hidden="true" />;
-}
-
-function GameCard({ game }) {
-  const ref = useRef(null);
   return (
-    <a ref={ref} className="card" href={game.path}>
-      <Cover draw={game.drawCover} cardRef={ref} />
-      <span className="card-body">
-        <span className="card-text">
-          <strong className="card-name">{game.name}</strong>
-          <span>{game.blurb}</span>
-        </span>
-        <span className="card-play">Play</span>
-      </span>
-    </a>
+    <canvas
+      ref={ref}
+      className="scene-art"
+      width={1280 * SCALE}
+      height={720 * SCALE}
+      style={{ '--focus-closed': `${focus[0] * 100}%`, '--focus-open': `${focus[1] * 100}%` }}
+      aria-hidden="true"
+    />
   );
 }
 
 export default function Catalogue() {
+  const [open, setOpen] = useState(1);
+  const links = useRef([]);
+
+  // Left / Right pick a game, Enter plays it. Focusing a link opens its panel.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (step) {
+        e.preventDefault();
+        links.current[(open + step + GAMES.length) % GAMES.length].focus();
+      } else if (e.key === 'Enter' && !e.repeat) {
+        // The open panel can differ from the focused one after the mouse has moved.
+        e.preventDefault();
+        links.current[open].click();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
+
   return (
     <main className="catalogue">
-      <header>
-        <h1>PlayTayo</h1>
-        <p>Small games for one keyboard, alone or together.</p>
-      </header>
-      <ul className="shelf">
-        {GAMES.map((game) => (
-          <li key={game.path}>
-            <GameCard game={game} />
+      <h1>PlayTayo</h1>
+      <ul className="scenes">
+        {GAMES.map((game, i) => (
+          <li key={game.path} className={i === open ? 'open' : undefined}>
+            <a
+              ref={(el) => {
+                links.current[i] = el;
+              }}
+              className="scene"
+              href={game.path}
+              onPointerMove={() => setOpen(i)}
+              onFocus={() => setOpen(i)}
+            >
+              <Cover draw={game.drawCover} focus={game.focus} playing={i === open} />
+              <span className="scene-text">
+                <strong className="scene-name">{game.name}</strong>
+                <span className="scene-more">
+                  <span className="scene-inner">
+                    <span className="scene-blurb">{game.blurb}</span>
+                    <span className="scene-go">
+                      <span className="scene-play">Play</span>
+                      <span>{game.players}</span>
+                    </span>
+                  </span>
+                </span>
+              </span>
+            </a>
           </li>
         ))}
       </ul>
-      <p className="more">More games are on the way.</p>
     </main>
   );
 }

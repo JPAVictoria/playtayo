@@ -50,133 +50,262 @@ body {
   height: 100%;
 }
 
-/* Catalogue: sheets of night-blue paper stepping out from a moon in the corner. */
-.catalogue {
-  min-height: 100%;
-  padding: clamp(28px, 6vw, 72px) clamp(20px, 7vw, 104px);
+/* Catalogue: the games' own scenes side by side, blending into one picture. */
+@font-face {
+  font-family: 'Overpass Catalogue';
+  src: url('/pabilisan/overpass.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.catalogue,
+.lost {
   color: var(--paper);
-  background:
-    radial-gradient(
-      circle at calc(100% - 90px) 70px,
-      #fff1d6 0 88px,
-      #6b5fae 89px 210px,
-      #574a9b 211px 370px,
-      #483c8c 371px 580px,
-      transparent 581px
-    )
-    var(--night);
+  background: #000;
+  font-family: 'Overpass Catalogue', 'Helvetica Neue', Arial, sans-serif;
+}
+
+.catalogue {
+  --edge: clamp(20px, 2vw, 36px);
+  --slide: 0.6s cubic-bezier(0.22, 0.8, 0.2, 1);
+  position: relative;
+  height: 100%;
+  min-height: 440px;
+  overflow: hidden;
 }
 
 .catalogue h1 {
+  position: absolute;
+  z-index: 3;
+  top: var(--edge);
+  left: var(--edge);
   margin: 0;
-  font-size: clamp(3.4rem, 10vw, 7rem);
-  font-weight: 900;
+  font-size: 1.5rem;
+  font-weight: 700;
   line-height: 1;
-  text-shadow: 0 0.07em 0 var(--ink);
+  letter-spacing: -0.02em;
+  pointer-events: none;
 }
 
-.catalogue header p {
-  margin: 0.5rem 0 0;
-  font-size: 1.35rem;
-  font-weight: 500;
-}
-
-.catalogue p a {
-  color: var(--mango);
-  font-size: 1.35rem;
-}
-
-.shelf {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr));
-  gap: 36px;
-  max-width: 1160px;
-  margin: clamp(32px, 5vw, 56px) 0 0;
+.scenes {
+  display: flex;
+  height: 100%;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.card {
+/* One shade across all the scenes, so the words stay readable over any of them. */
+.scenes::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background:
+    linear-gradient(to top, rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.55) 28%, transparent 60%),
+    linear-gradient(to bottom, rgb(0 0 0 / 0.5), transparent 18%);
+  pointer-events: none;
+}
+
+.scenes li {
+  flex: 1 1 0;
+  min-width: 0;
+  transition: flex-grow var(--slide);
+}
+
+.scenes li.open {
+  flex-grow: 3.4;
+}
+
+.scene {
+  position: relative;
   display: block;
-  overflow: hidden;
-  border-radius: 24px;
-  color: var(--ink);
-  background: var(--paper);
-  box-shadow: 0 10px 0 var(--ink);
+  height: 100%;
+  color: inherit;
   text-decoration: none;
+  outline: none;
+}
+
+/* Each picture runs on under its right neighbour, which fades in over it. That hides the seam. */
+.scene-art {
+  --blend: clamp(70px, 9vw, 150px);
+  position: absolute;
+  top: 0;
+  left: calc(var(--blend) / -2);
+  width: calc(100% + var(--blend));
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--focus-closed) 50%;
+  filter: brightness(0.55) saturate(0.6);
+  mask-image: linear-gradient(to right, transparent, #000 var(--blend));
+  pointer-events: none;
   transition:
-    transform 0.16s ease-out,
-    box-shadow 0.16s ease-out;
+    object-position var(--slide),
+    filter var(--slide);
 }
 
-.card:hover,
-.card:focus-visible {
-  transform: translateY(-6px);
-  box-shadow: 0 16px 0 var(--ink);
+.scenes li:first-child .scene-art {
+  left: 0;
+  width: calc(100% + var(--blend) / 2);
+  mask-image: none;
 }
 
-.card:active {
-  transform: translateY(6px);
-  box-shadow: 0 4px 0 var(--ink);
+.open .scene-art {
+  object-position: var(--focus-open) 50%;
+  filter: none;
 }
 
-.card:focus-visible,
-.catalogue p a:focus-visible {
-  outline: 5px solid var(--mango);
-  outline-offset: 4px;
+.scene-text {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  bottom: var(--edge);
+  left: var(--edge);
 }
 
-.card-cover {
+.scene-name {
   display: block;
-  width: 100%;
-  height: auto;
+  font-size: clamp(1.3rem, 1.85vw, 2.4rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
-.card-body {
+.scene-more {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--slide),
+    opacity 0.2s;
+}
+
+.open .scene-more {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows var(--slide),
+    opacity 0.4s 0.15s;
+}
+
+/* A fixed width, so the words don't rewrap while the panel slides. */
+.scene-inner {
+  width: 23rem;
+  margin-left: -6px;
+  padding-left: 6px; /* room for the focus ring */
+  overflow: hidden;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+}
+
+.scene-blurb {
+  display: block;
+  padding-top: 0.6rem;
+}
+
+.scene-go {
   display: flex;
   align-items: center;
-  gap: 20px;
-  padding: 20px 24px 22px;
+  gap: 1.1rem;
+  padding: 1.25rem 0 6px;
 }
 
-.card-text {
-  flex: 1;
-  font-size: 1.05rem;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
-.card-name {
-  display: block;
-  font-size: 1.9rem;
-  font-weight: 800;
+.scene-play {
+  padding: 0.7rem 1.7rem 0.6rem;
+  border-radius: 3px;
+  color: #000;
+  background: var(--paper);
+  font-weight: 700;
   line-height: 1.2;
 }
 
-.card-play {
-  padding: 13px 24px 9px;
-  border-radius: 14px;
-  background: var(--mango);
-  font-size: 1.3rem;
-  font-weight: 800;
+.scene:focus-visible .scene-play {
+  outline: 2px solid var(--paper);
+  outline-offset: 3px;
 }
 
-.more {
-  margin: 40px 0 0;
-  font-size: 1.1rem;
-  font-weight: 500;
+.lost {
+  display: grid;
+  place-content: center;
+  height: 100%;
+  text-align: center;
 }
 
-@media (max-width: 760px) {
+.lost h1 {
+  margin: 0;
+  font-size: 2rem;
+}
+
+.lost a {
+  color: inherit;
+}
+
+/* Narrow screens: the scenes stack, each with its words showing. */
+@media (max-width: 860px) {
   .catalogue {
+    height: auto;
+    min-height: 100%;
+  }
+
+  .scenes {
+    display: block;
+  }
+
+  .scenes::after {
+    display: none;
+  }
+
+  .scenes li {
+    height: max(84vw, 370px);
+  }
+
+  .scene::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    background: linear-gradient(to top, #000 28%, rgb(0 0 0 / 0.6) 48%, transparent 75%);
+  }
+
+  .scenes li:first-child .scene::before {
     background:
-      radial-gradient(circle at 100% 0, #fff1d6 0 44px, #6b5fae 45px 110px, #574a9b 111px 210px, #483c8c 211px 340px, transparent 341px)
-      var(--night);
+      linear-gradient(to top, #000 28%, rgb(0 0 0 / 0.6) 48%, transparent 75%),
+      linear-gradient(to bottom, rgb(0 0 0 / 0.5), transparent 25%);
+  }
+
+  .scene-art,
+  .open .scene-art,
+  .scenes li:first-child .scene-art {
+    left: 0;
+    width: 100%;
+    height: 72%;
+    object-position: var(--focus-open) 50%;
+    filter: none;
+    mask-image: none;
+  }
+
+  .scene-text {
+    right: var(--edge);
+  }
+
+  .scene-name {
+    font-size: 1.7rem;
+  }
+
+  .scene-more {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .scene-inner {
+    width: auto;
+    max-width: 23rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card {
+  .scenes *,
+  .open .scene-more {
     transition: none;
   }
 }

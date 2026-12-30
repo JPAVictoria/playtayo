@@ -10,7 +10,7 @@ export default function App() {
   const game = GAMES.find((g) => g.path === path);
   if (!game) {
     return (
-      <main className="catalogue">
+      <main className="lost">
         <h1>No game here</h1>
         <p>
           <a href="/">See all games</a>
