@@ -4,11 +4,13 @@ import { drawCover as petjumpCover } from './petjump/draw/menu.js';
 import { drawCover as hollowstagCover } from './hollowstag/cover.js';
 import { drawCover as pabilisanCover } from './pabilisan/cover.js';
 import { drawCover as bantayCover } from './bantay/cover.js';
+import { drawCover as muntingarawCover } from './muntingaraw/cover.js';
 
 // Loaded only when opened, because they bring Three.js with them.
 const HollowStag = lazy(() => import('./hollowstag/HollowStag.jsx'));
 const Pabilisan = lazy(() => import('./pabilisan/Pabilisan.jsx'));
 const Bantay = lazy(() => import('./bantay/Bantay.jsx'));
+const MuntingAraw = lazy(() => import('./muntingaraw/MuntingAraw.jsx'));
 
 // The catalogue. To add a game: give it a folder here and an entry below.
 //   path       where it lives, e.g. /game-2
@@ -52,5 +54,14 @@ export const GAMES = [
     focus: [0.72, 0.84],
     Component: Bantay,
     drawCover: bantayCover,
+  },
+  {
+    path: '/game-5',
+    name: 'Munting Araw',
+    blurb: 'Be six for a day. Swing, build forts, dodge lava and get home in time for dinner.',
+    players: '1 player',
+    focus: [0.52, 0.55],
+    Component: MuntingAraw,
+    drawCover: muntingarawCover,
   },
 ];

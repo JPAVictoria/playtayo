@@ -1,0 +1,569 @@
+/* Munting Araw: crayon and poster paint on white drawing paper. Sizes follow the game's own box. */
+.ma {
+  --ink: #2b2a55;
+  --red: #e4432f;
+  --sun: #ffc62e;
+  --blue: #2f7fd6;
+  --u: clamp(13px, 1.32cqw, 24px);
+  container-type: size;
+  overflow: hidden;
+  color: var(--ink);
+  background: #9fd3ea;
+  font-family: 'Grandstander Variable', 'Trebuchet MS', sans-serif;
+  user-select: none;
+}
+
+.ma > * {
+  font-size: var(--u);
+}
+
+.ma > canvas {
+  touch-action: none;
+  cursor: grab;
+}
+
+.ma > canvas:active {
+  cursor: grabbing;
+}
+
+.ma p,
+.ma h1,
+.ma h2,
+.ma ul,
+.ma dl,
+.ma dd,
+.ma figure {
+  margin: 0;
+  padding: 0;
+}
+
+.ma-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.ma-failed {
+  position: absolute;
+  inset: 40% 10% auto;
+  text-align: center;
+}
+
+.ma-night {
+  position: absolute;
+  inset: 0;
+  background: #12163a;
+  opacity: 0;
+  transition: opacity 0.9s;
+  pointer-events: none;
+}
+
+.ma-night.on {
+  opacity: 1;
+}
+
+/* Buttons: a solid patch with a crayoned outline. */
+.ma button {
+  position: relative;
+  padding: 0.6em 1.15em 0.5em;
+  border: 0;
+  color: var(--ink);
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  line-height: 1.15;
+  cursor: pointer;
+  isolation: isolate;
+}
+
+.ma button::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 0.16em solid var(--ink);
+  border-radius: 0.75em;
+  background: #fff;
+  filter: url(#ma-crayon);
+}
+
+.ma button:hover:not(:disabled)::before {
+  background: #e3f1ff;
+}
+
+.ma button:focus-visible {
+  outline: 0.18em solid var(--blue);
+  outline-offset: 0.22em;
+  border-radius: 0.75em;
+}
+
+.ma button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ma .ma-main {
+  font-weight: 800;
+}
+
+.ma .ma-main::before,
+.ma button[aria-pressed='true']::before,
+.ma .ma-main:hover:not(:disabled)::before {
+  background: var(--sun);
+}
+
+.ma-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75em;
+  margin-top: 1.4em;
+}
+
+/* Title */
+.ma-title {
+  position: absolute;
+  top: 50%;
+  left: 5.5cqw;
+  width: 40cqw;
+  min-width: 17em;
+  transform: translateY(-52%);
+}
+
+.ma-title h1 {
+  color: #fff;
+  font-size: 9.2cqw;
+  font-weight: 900;
+  line-height: 0.84;
+  letter-spacing: -0.035em;
+  paint-order: stroke;
+  -webkit-text-stroke: 0.14em var(--ink);
+  filter: url(#ma-crayon);
+}
+
+.ma-title h1 span {
+  display: block;
+}
+
+.ma-title h1 span:last-child {
+  color: var(--sun);
+}
+
+.ma-title > p,
+.ma-warn {
+  display: inline-block;
+  margin-top: 1.1em;
+  padding: 0.5em 0.8em 0.4em;
+  border-radius: 0.5em;
+  background: #fff;
+  font-size: 1.1em;
+  font-weight: 550;
+  line-height: 1.35;
+}
+
+.ma .ma-warn {
+  width: 100%;
+  margin: 0;
+  padding: 0.5em 0.8em 0.4em;
+}
+
+/* Paper panels */
+.ma-paper {
+  padding: 1.6em 1.8em;
+  border-radius: 0.35em;
+  background: #fff;
+  box-shadow: 0 0.5em 1.6em rgb(20 24 70 / 0.28);
+}
+
+.ma-paper h2 {
+  font-size: 1.9em;
+  font-weight: 850;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.ma-paper > p {
+  margin-top: 0.6em;
+}
+
+.ma-side {
+  position: absolute;
+  top: 3cqh;
+  right: 3cqh;
+  width: min(29em, 48cqw);
+  max-height: 94cqh;
+  overflow-y: auto;
+  font-size: calc(var(--u) * 0.9);
+}
+
+.ma fieldset {
+  min-width: 0;
+  margin: 0.95em 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.ma legend,
+.ma-name {
+  padding: 0;
+  font-weight: 700;
+}
+
+.ma-swatches,
+.ma-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45em;
+  margin-top: 0.35em;
+}
+
+.ma-choices button {
+  padding: 0.45em 0.8em 0.35em;
+}
+
+.ma-kids {
+  margin-top: 1em;
+}
+
+.ma-kids button {
+  flex: 1;
+  font-size: 1.2em;
+}
+
+.ma .ma-swatches button {
+  width: 2.1em;
+  height: 2.1em;
+  padding: 0;
+}
+
+.ma .ma-swatches button::before,
+.ma .ma-swatches button:hover:not(:disabled)::before {
+  border-width: 0.11em;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.ma .ma-swatches button[aria-pressed='true']::before {
+  border-width: 0.3em;
+}
+
+.ma-name {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  margin-top: 1em;
+}
+
+.ma-name input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4em 0.1em 0.25em;
+  border: 0;
+  border-bottom: 0.16em solid var(--ink);
+  border-radius: 0;
+  color: var(--red);
+  background: none;
+  font: inherit;
+  font-size: 1.35em;
+  font-weight: 750;
+  user-select: text;
+}
+
+.ma-name input:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+
+.ma-cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  background: rgb(30 34 84 / 0.5);
+}
+
+.ma-keys {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 0.35em 1.4em;
+  margin-top: 1.1em !important;
+}
+
+.ma-keys dt {
+  font-weight: 750;
+}
+
+/* Bedtime */
+.ma-bed {
+  justify-items: center;
+  background: #1a1f4d;
+}
+
+.ma-drawing {
+  padding: 0.8em 0.8em 1em !important;
+  background: #fff;
+  transform: rotate(-1.2deg);
+}
+
+.ma-drawing canvas {
+  position: static;
+  display: block;
+  width: auto;
+  height: 62cqh;
+  max-width: 82cqw;
+  object-fit: contain;
+}
+
+.ma-drawing figcaption {
+  max-width: 62cqh;
+  margin: 0.7em auto 0;
+  font-size: 1.25em;
+  font-weight: 650;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.ma-drawing b {
+  display: block;
+  color: var(--red);
+}
+
+/* While playing */
+.ma-hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ma-day,
+.ma-jobs {
+  position: absolute;
+  top: 1.2em;
+}
+
+.ma-day {
+  left: 1.4em;
+  padding: 0.45em 0.9em 0.35em;
+  border-radius: 0.6em;
+  background: #fff;
+  line-height: 1.1;
+}
+
+.ma-day strong {
+  display: block;
+  font-size: 1.55em;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+.ma-jobs {
+  right: 1.4em;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 0.6em;
+}
+
+.ma-stars {
+  display: flex;
+  align-items: center;
+  gap: 0.25em;
+  padding: 0.35em 0.7em 0.3em;
+  border-radius: 0.6em;
+  background: #fff;
+  font-size: 1.3em;
+  font-weight: 850;
+}
+
+.ma-stars svg {
+  width: 1.2em;
+  fill: var(--sun);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+}
+
+.ma-request {
+  max-width: 17em;
+  padding: 0.7em 1em 0.6em !important;
+  background: var(--sun);
+  font-weight: 700;
+  line-height: 1.25;
+  transform: rotate(-1.5deg);
+  animation: ma-pop 0.35s cubic-bezier(0.2, 1.5, 0.5, 1);
+}
+
+.ma-needs {
+  position: absolute;
+  bottom: 1.2em;
+  left: 1.4em;
+  display: grid;
+  gap: 0.35em;
+  padding: 0.75em 0.95em !important;
+  border-radius: 0.6em;
+  background: #fff;
+  list-style: none;
+}
+
+.ma-needs li {
+  display: grid;
+  grid-template-columns: 1.4em 3.7em 7em;
+  align-items: center;
+  gap: 0.35em;
+}
+
+.ma-needs svg {
+  fill: var(--c);
+}
+
+.ma-need-name {
+  padding-top: 0.12em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.ma-bar {
+  height: 0.8em;
+  overflow: hidden;
+  border-radius: 0.4em;
+  background: #e2e4ee;
+}
+
+.ma-bar i {
+  display: block;
+  width: var(--v);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c);
+  transition: width 0.3s;
+}
+
+.ma-needs .low svg {
+  animation: ma-throb 0.8s infinite alternate;
+}
+
+.ma-say {
+  position: absolute;
+  max-width: 17em;
+  padding: 0.6em 0.95em 0.5em !important;
+  border-radius: 1em;
+  background: #fff;
+  font-weight: 600;
+  line-height: 1.25;
+  transform: translate(-50%, calc(-100% - 0.6em));
+}
+
+.ma-say::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 0.6em solid transparent;
+  border-top-color: #fff;
+  border-bottom: 0;
+  transform: translateX(-50%);
+}
+
+/* The parent is out of view: the words come from the top of the screen. */
+.ma-say.ma-far {
+  top: 1.2em;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.ma-far::after {
+  display: none;
+}
+
+.ma-say b {
+  color: var(--red);
+}
+
+.ma-low {
+  position: absolute;
+  bottom: 1.4em;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.6em;
+  width: max-content;
+  max-width: 46cqw;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+.ma-prompt,
+.ma-note,
+.ma-help {
+  padding: 0.5em 1em 0.42em !important;
+  border-radius: 0.6em;
+  background: #fff;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.ma-prompt {
+  font-size: 1.15em;
+}
+
+.ma-note {
+  color: #fff;
+  background: var(--ink);
+}
+
+.ma-lava {
+  background: #c5301f;
+  font-size: 1.15em;
+}
+
+.ma-help span {
+  display: block;
+  font-weight: 550;
+}
+
+.ma kbd {
+  display: inline-block;
+  min-width: 1.7em;
+  margin: 0 0.15em 0 0.4em;
+  padding: 0.12em 0.45em 0;
+  border-radius: 0.35em;
+  color: #fff;
+  background: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.ma-progress {
+  width: 11em;
+  height: 0.85em;
+  overflow: hidden;
+  border: 0.18em solid #fff;
+  border-radius: 1em;
+  background: var(--ink);
+}
+
+.ma-progress i {
+  display: block;
+  height: 100%;
+  background: var(--sun);
+}
+
+@keyframes ma-pop {
+  from {
+    transform: rotate(5deg) scale(0.6);
+  }
+}
+
+@keyframes ma-throb {
+  to {
+    transform: scale(1.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ma * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
