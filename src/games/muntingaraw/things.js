@@ -1,4 +1,5 @@
 import { DOG, EVENING } from './constants.js';
+import { CLUB, MEADOW, MERRY, POT, ROPE, SEESAW } from './layout.js';
 
 // Everything the child can use. Yaw 0 faces south (+z), Math.PI faces north.
 //   at     where it is, r how near you must be
@@ -11,6 +12,26 @@ import { DOG, EVENING } from './constants.js';
 const N = Math.PI;
 const E = Math.PI / 2;
 const W = -Math.PI / 2;
+
+export const spin = (t) => t * Math.min(2.4, 0.8 + t * 0.12);
+export const seesaw = (t) => Math.sin(t * 2.1) * 0.26;
+function rideSlide(t) {
+  if (t < 1.4) return [21, (t / 1.4) * 1.45, 6.6, E, 'climb'];
+  if (t < 1.9) return [21 + (t - 1.4) * 1.6, 1.45, 6.6, E, 'sit'];
+  const k = Math.min(1, ((t - 1.9) / 1) ** 1.6);
+  return [21.8 + k * 3, 1.45 - k * 1.33, 6.6, E, 'sit'];
+}
+
+/** Kalabaw's slow lap of the meadow. Lasts LAP seconds and ends where it began. */
+const LAP = 15;
+export function carabaoAt(t) {
+  const a = Math.PI + (t / LAP) * Math.PI * 2;
+  return [MEADOW.x + Math.cos(a) * MEADOW.rx, MEADOW.z + Math.sin(a) * MEADOW.rz, Math.atan2(-Math.sin(a) * MEADOW.rx, Math.cos(a) * MEADOW.rz)];
+}
+function rideCarabao(t) {
+  const [x, z, yaw] = carabaoAt(t);
+  return [x, 1.2 + Math.sin(t * 5) * 0.03, z, yaw, 'saddle'];
+}
 
 export const THINGS = [
   // Bedroom
@@ -40,7 +61,28 @@ export const THINGS = [
   { id: 'sand', at: [6.2, 9.2], r: 1.25, label: 'Build a sandcastle', spot: [5.65, 0.06, 9.6, 2.2], pose: 'floor', time: 5, give: { fun: 28, clean: -14 }, did: 'castle', sound: 'sand' },
   { id: 'plants', at: [12.1, -1.55], r: 1.7, label: 'Water the plants', can: (g) => !g.watered, spot: [12.1, 0, -1.4, N], pose: 'pour', time: 4, give: { fun: 12 }, did: 'plants', sound: 'pour' },
   { id: 'bowl', at: [11.7, 7.6], r: 0.95, label: `Feed ${DOG}`, can: (g) => !g.fed, spot: [11.55, 0, 7.15, 0.4], pose: 'pour', time: 2.5, give: { love: 12 }, did: 'feed', sound: 'kibble' },
-  { id: 'gate', at: [1.05, 16.4], r: 1.2, label: 'Wave to Aling Nena', spot: [1.05, 0, 16.2, 0], pose: 'wave', time: 2.5, give: { love: 12, fun: 4 }, did: 'neighbor', sound: 'hello' },
+// The playground. ride: where the child is, and how they hold themselves, t seconds in.
+  { id: 'slide', at: [20.8, 6.6], r: 1.1, label: 'Go down the slide', ride: rideSlide, end: [25, 6.6], time: 3.4, give: { fun: 15 }, did: 'slide', sound: 'whoosh' },
+  { id: 'merry', at: MERRY, r: 1.9, label: 'Ride the merry-go-round', ride: (t) => [MERRY[0] + Math.sin(spin(t)) * 0.75, 0.42, MERRY[1] + Math.cos(spin(t)) * 0.75, spin(t), 'sit'], time: 6, loop: true, give: { fun: 26 }, did: 'merry', sound: 'creak' },
+  { id: 'seesaw', at: [21.7, 11.5], r: 1.1, label: 'Ride the seesaw', ride: (t) => [SEESAW.x - SEESAW.arm * Math.cos(seesaw(t)), SEESAW.y + 0.03 - SEESAW.arm * Math.sin(seesaw(t)), SEESAW.z, E, 'sit'], time: 6, loop: true, give: { fun: 24 }, did: 'seesaw', sound: 'creak' },
+  { id: 'monkey', at: [27, 11.9], r: 1.1, label: 'Cross the monkey bars', ride: (t) => [27.2 + Math.min(1, Math.max(0, t - 0.5) / 4.2) * 3, 0.76 * Math.min(1, t * 2.5), 11.9, E, 'hang'], end: [30.9, 11.9], time: 5, give: { fun: 20, energy: -4 }, did: 'monkey' },
+  { id: 'hop', at: [20.4, 14.6], r: 1.1, label: 'Play hopscotch', ride: (t) => [20.6 + Math.min(1, t / 4.4) * 5.2, Math.abs(Math.sin((Math.min(t, 4.4) / 4.4) * Math.PI * 7)) * 0.3, 14.6, E, 'hop'], end: [26, 14.6], time: 4.6, give: { fun: 20 }, did: 'hop', sound: 'step' },
+  { id: 'hoop', at: [32.2, 8.4], r: 1.3, label: 'Shoot some hoops', spot: [32.2, 0, 8.6, N], pose: 'ready', time: 9, loop: true, mini: 'hoop', give: { fun: 14 } },
+  { id: 'dance', at: [26, 15], r: 2.2, label: 'Dance!', can: (g) => g.party, pose: 'dance', time: 4, loop: true, give: { fun: 30, love: 8 }, did: 'dance' },
+  { id: 'pot', at: POT, r: 1.3, label: 'Smash the clay pot!', can: (g) => g.party && !g.potBroken, spot: [POT[0], 0, POT[1] + 0.55, N], pose: 'batter', time: 9, loop: true, mini: 'pot' },
+  { id: 'rope', at: ROPE, r: 1, label: 'Jump rope', spot: [ROPE[0], 0, ROPE[1], 0], pose: 'skip', time: 9, loop: true, mini: 'rope', give: { fun: 16 }, did: 'rope' },
+  // The treehouse and the meadow. y: how high up you have to be to use it.
+  { id: 'treehouse', at: [-21.6, -2.2], y: 0, r: 1.1, label: 'Climb up to the treehouse', ride: (t) => [-21.6, Math.min(CLUB.top, (t / 1.9) * CLUB.top), t < 1.9 ? -2.42 : -2.42 - (t - 1.9) * 1.4, N, t < 1.9 ? 'climb' : 'idle'], end: [-21.6, -3.2, CLUB.top], time: 2.4, give: { fun: 12 }, did: 'treehouse', sound: 'step' },
+  { id: 'scope', at: [-23.3, -4.6], y: CLUB.top, r: 1.2, label: (g) => (g.hour > 18.4 ? 'Look at the stars' : 'Look through the telescope'), spot: [-23.1, CLUB.top, -4.3, N], pose: 'peer', time: 4.5, give: { fun: 18 }, did: (g) => (g.hour > 18.4 ? 'stargaze' : 'scope') },
+  { id: 'carabao', at: [38, -3.4], y: 0, r: 1.5, label: 'Ride Kalabaw', ride: rideCarabao, time: LAP, give: { fun: 30, love: 10 }, did: 'carabao', sound: 'moo' },
+  // The pond
+  { id: 'fishing', at: [-39, 8.2], r: 1.2, label: 'Go fishing', spot: [-39, 0.18, 7.95, N], pose: 'fish', time: 9, loop: true, mini: 'fish', give: { fun: 12 } },
+  { id: 'ducks', at: [-42.6, 10.4], r: 1.5, label: 'Feed the ducks', spot: [-42.4, 0, 10.2, 2.7], pose: 'pour', time: 4, give: { fun: 14, love: 8 }, did: 'ducks', sound: 'quack' },
+  // Mang Dodong's and Lola Cora's
+  { id: 'wash', at: [39.5, 15.4], r: 1.6, label: 'Wash the jeepney', can: (g) => !g.washed, spot: [39.9, 0, 15.25, N], pose: 'reach', time: 5, give: { fun: 14, clean: -5 }, did: 'wash', sound: 'splash' },
+  { id: 'nest', at: [45.6, 8.9], r: 1.1, label: 'Look for eggs', can: (g) => g.eggs > 0, spot: [45.6, 0, 8.75, N], pose: 'reach', time: 2.2, give: { fun: 8 }, did: 'egg', sound: 'cluck' },
+  { id: 'flowers', at: [53.5, 13.5], r: 1.5, label: 'Pick a flower', can: (g) => g.flowers > 0, spot: [53.5, 0, 13.6, N], pose: 'pet', time: 1.8, give: { fun: 6 }, did: 'flower', sound: 'leaves' },
+  { id: 'coraWater', at: [48.7, 13.5], r: 1.2, label: "Water Lola Cora's flowers", can: (g) => !g.coraWatered, spot: [48.8, 0, 13.65, N], pose: 'pour', time: 4, give: { fun: 10 }, did: 'coraWater', sound: 'pour' },
 ];
 
 // What the parent may ask for. did: what has to happen, n: how many times.
@@ -51,7 +93,10 @@ export const REQUESTS = [
   { id: 'plants', text: 'Water the plants', did: 'plants', out: true, can: (g) => !g.watered },
   { id: 'feed', text: `Feed ${DOG}`, did: 'feed', out: true, can: (g) => !g.fed },
   { id: 'gift', text: 'Bring me a mango', did: 'gift', out: true, can: (g) => g.mangoesLeft > 0 },
-  { id: 'neighbor', text: 'Say hi to Aling Nena at the gate', did: 'neighbor', out: true },
+  { id: 'neighbor', text: 'Go and say hi to a neighbor', did: 'neighbor', out: true },
+  { id: 'errand', text: 'Buy eggs at Aling Nena\'s store', did: 'errand', out: true },
+  { id: 'dogWalk', text: `Walk ${DOG} outside the gate`, did: 'dogWalk', out: true },
+  { id: 'flowerHome', text: 'Bring me a flower', did: 'flowerHome', out: true },
   { id: 'book', text: 'Read a book', did: 'book' },
   { id: 'bath', text: 'Take a bath', did: 'bath', can: (g) => g.needs.clean < 60 },
   { id: 'cook', text: 'Help me cook', did: 'cook' },

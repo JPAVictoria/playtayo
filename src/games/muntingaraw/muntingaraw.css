@@ -328,6 +328,186 @@
   color: var(--red);
 }
 
+/* Talking to a neighbor */
+.ma-talk {
+  position: absolute;
+  bottom: 1.6em;
+  left: 50%;
+  width: min(46em, 88cqw);
+  padding: 1.1em 1.5em 1.2em;
+  transform: translateX(-50%);
+}
+
+.ma-talk header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2em 0.8em;
+}
+
+.ma-talk header > span:last-child {
+  margin-left: auto;
+}
+
+.ma-talk h2 {
+  color: var(--red);
+  font-size: 1.5em;
+}
+
+.ma-talk > p {
+  min-height: 2.7em;
+  font-size: 1.2em;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.ma-hearts {
+  display: inline-flex;
+  gap: 0.12em;
+}
+
+.ma-hearts svg {
+  width: 1.15em;
+  fill: #e2e4ee;
+}
+
+.ma-hearts .on {
+  fill: #e0569a;
+}
+
+/* The store */
+.ma-shop ul,
+.ma-book ul {
+  list-style: none;
+}
+
+.ma-shop li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  padding: 0.55em 0;
+  border-bottom: 0.12em dashed #c9cde0;
+}
+
+.ma-shop li button {
+  flex: none;
+}
+
+.ma-shop small,
+.ma-book small {
+  display: block;
+  font-size: 0.86em;
+  line-height: 1.3;
+}
+
+.ma-shop .ma-shopnote {
+  margin-top: 0.9em;
+  font-weight: 700;
+}
+
+/* The sticker book */
+.ma-book {
+  width: min(54em, 92cqw);
+  max-height: 92cqh;
+  overflow-y: auto;
+  font-size: calc(var(--u) * 0.92);
+}
+
+.ma .ma-book ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15em, 1fr));
+  gap: 0.7em 1.4em;
+  margin-top: 1.1em;
+}
+
+.ma-map {
+  display: block;
+  width: 100%;
+  margin-top: 1em;
+  border-radius: 0.7em;
+}
+
+.ma-map text {
+  font-size: 1.9px;
+  font-weight: 750;
+  text-anchor: middle;
+}
+
+.ma-map .ma-who {
+  font-size: 1.5px;
+}
+
+.ma-friends li b {
+  margin-right: 0.6em;
+  font-size: 1.12em;
+}
+
+.ma .ma-book .ma-stickers {
+  grid-template-columns: repeat(auto-fill, minmax(11.5em, 1fr));
+  gap: 0.6em;
+}
+
+.ma-stickers li {
+  padding: 0.55em 0.7em 0.45em;
+  border: 0.14em dashed #b4b9d2;
+  border-radius: 0.7em;
+  line-height: 1.2;
+}
+
+.ma-stickers .on {
+  border: 0.14em solid var(--ink);
+  background: color-mix(in srgb, var(--c) 32%, #fff);
+}
+
+.ma-finds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.4em;
+  margin-top: 1.2em;
+}
+
+.ma-finds h2 {
+  font-size: 1.25em;
+}
+
+.ma .ma-finds ul {
+  grid-template-columns: 1fr;
+  gap: 0.35em;
+  margin-top: 0.6em;
+}
+
+.ma-tip {
+  align-self: center;
+  font-weight: 650;
+}
+
+/* Shooting hoops: stop the marker inside the band. */
+.ma-aim {
+  position: relative;
+  width: 17em;
+  height: 1.3em;
+  border: 0.18em solid var(--ink);
+  border-radius: 1em;
+  background: linear-gradient(90deg, #fff 38%, #3c9d4e 38% 62%, #fff 62%);
+}
+
+.ma-aim i {
+  position: absolute;
+  top: -0.35em;
+  bottom: -0.35em;
+  left: var(--aim, 50%);
+  width: 0.5em;
+  border-radius: 0.3em;
+  background: var(--red);
+  transform: translateX(-50%);
+}
+
+.ma .ma-bite {
+  background: var(--sun);
+  animation: ma-pop 0.2s;
+}
+
 /* While playing */
 .ma-hud {
   position: absolute;
@@ -373,6 +553,23 @@
   background: #fff;
   font-size: 1.3em;
   font-weight: 850;
+}
+
+.ma-notes {
+  display: grid;
+  justify-items: end;
+  gap: 0.5em;
+}
+
+.ma-request small {
+  display: block;
+  font-size: 0.82em;
+  font-weight: 600;
+}
+
+.ma .ma-favor {
+  background: #bfe3ff;
+  transform: rotate(1deg);
 }
 
 .ma-stars svg {

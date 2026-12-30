@@ -150,22 +150,45 @@ export function makeEffects(scene) {
   rain.frustumCulled = false;
   scene.add(rain);
 
-  // Flying bits: one pool of little balls.
-  const MAX = 160;
-  const bits = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), new THREE.MeshStandardMaterial({ roughness: 0.3, transparent: true, opacity: 0.88 }), MAX);
-  bits.frustumCulled = false;
-  scene.add(bits);
-  const pool = Array.from({ length: MAX }, () => ({ life: 0 }));
+  // Flying bits: a pool of little balls that catch the light, and another that glows by itself.
   const o = new THREE.Object3D();
   const col = new THREE.Color();
-  for (let i = 0; i < MAX; i++) bits.setColorAt(i, col.set('#ffffff'));
-  let next = 0;
-  function bit(p) {
-    pool[next] = { g: 9, life: 1, size: 0.03, ...p };
-    bits.setColorAt(next, col.set(p.color));
-    bits.instanceColor.needsUpdate = true;
-    next = (next + 1) % MAX;
+  function swarm(max, material) {
+    const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), material, max);
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    const pool = Array.from({ length: max }, () => ({ life: 0 }));
+    for (let i = 0; i < max; i++) mesh.setColorAt(i, col.set('#ffffff'));
+    let next = 0;
+    return {
+      add(p) {
+        pool[next] = { g: 9, life: 1, size: 0.03, ...p };
+        mesh.setColorAt(next, col.set(p.color));
+        mesh.instanceColor.needsUpdate = true;
+        next = (next + 1) % max;
+      },
+      update(dt) {
+        pool.forEach((p, i) => {
+          if (p.life > 0) {
+            p.life -= dt;
+            p.vy -= p.g * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.z += p.vz * dt;
+            if (p.y < 0.02 && p.vy < 0) p.vy *= -0.3;
+            o.position.set(p.x, Math.max(0.02, p.y), p.z);
+            o.scale.setScalar(p.life > 0 ? p.size * Math.min(1, p.life * 4) : 0);
+          } else o.scale.setScalar(0);
+          o.updateMatrix();
+          mesh.setMatrixAt(i, o.matrix);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      },
+    };
   }
+  const bits = swarm(160, new THREE.MeshStandardMaterial({ roughness: 0.3, transparent: true, opacity: 0.88 }));
+  const sparks = swarm(320, new THREE.MeshBasicMaterial({ fog: false }));
+  const bit = (p) => bits.add(p);
   const spread = (v) => (Math.random() - 0.5) * v;
 
   // Icons that float up and fade.
@@ -216,6 +239,14 @@ export function makeEffects(scene) {
     if (e.type === 'splash') for (let i = 0; i < 18; i++) bit({ x, y: y + 0.05, z, vx: spread(3), vy: 1.5 + Math.random() * 2.2, vz: spread(3), color: i % 3 ? '#8fd0ec' : '#e8f8ff', size: 0.025 + Math.random() * 0.025 });
     if (e.type === 'crash') for (let i = 0; i < 16; i++) bit({ x, y, z, vx: spread(4), vy: 1 + Math.random() * 3, vz: spread(4), color: ['#e4432f', '#ffb81f', '#2f7fd6', '#3c9d4e'][i % 4], size: 0.06 });
     if (e.type === 'spark') for (let i = 0; i < 14; i++) bit({ x, y, z, vx: spread(3), vy: Math.random() * 3, vz: spread(3), color: '#ffe25a', size: 0.03 });
+    if (e.type === 'firework') {
+      const color = ['#ff6a5a', '#ffd24a', '#6ab8ff', '#7be08a', '#ff9ad0'][Math.floor(Math.random() * 5)];
+      for (let i = 0; i < 46; i++) {
+        const up = 1 - (2 * (i + 0.5)) / 46;
+        const r = Math.sqrt(1 - up * up) * 4.4;
+        sparks.add({ x, y, z, vx: Math.cos(i * 2.4) * r, vy: up * 4.4 + 0.8, vz: Math.sin(i * 2.4) * r, color: i % 6 ? color : '#ffffff', size: 0.075, g: 2.2, life: 1.3 + Math.random() * 0.4 });
+      }
+    }
     if (e.type === 'bubble') for (let i = 0; i < 4; i++) bubble(x + spread(0.4), y, z + spread(0.8));
     if (e.type === 'heart') for (let i = 0; i < 3; i++) float('heart', x + spread(0.7), y + i * 0.15, z);
     if (e.type === 'star') float('star', x, y + 0.15, z, 0.62);
@@ -246,21 +277,8 @@ export function makeEffects(scene) {
       puff = 0.16;
       bubble(BUBBLER[0], 0.55, BUBBLER[1]);
     }
-    pool.forEach((p, i) => {
-      if (p.life > 0) {
-        p.life -= dt;
-        p.vy -= p.g * dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.z += p.vz * dt;
-        if (p.y < 0.02 && p.vy < 0) p.vy *= -0.3;
-        o.position.set(p.x, Math.max(0.02, p.y), p.z);
-        o.scale.setScalar(p.life > 0 ? p.size * Math.min(1, p.life * 4) : 0);
-      } else o.scale.setScalar(0);
-      o.updateMatrix();
-      bits.setMatrixAt(i, o.matrix);
-    });
-    bits.instanceMatrix.needsUpdate = true;
+    bits.update(dt);
+    sparks.update(dt);
     for (const s of floats) {
       s.life -= dt;
       s.visible = s.life > 0;

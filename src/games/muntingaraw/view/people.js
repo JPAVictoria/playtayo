@@ -72,6 +72,7 @@ export function makePerson(look, adult = false) {
   const skin = SKINS[look.skin];
   const top = COLORS[look.top];
   const low = COLORS[look.bottom];
+  const locks = look.tint || HAIRS[look.hair]; // tint: grey hair, for grandparents
   const dino = look.outfit === 'dino';
   const suit = '#4fa85a';
   const root = new THREE.Group();
@@ -126,7 +127,7 @@ export function makePerson(look, adult = false) {
   for (const s of [-1, 1]) {
     k.ball(R * 0.2, skin, s * R * 0.98, y - R * 0.06, 0, { scale: [0.6, 1, 0.8], seg: 12 });
     k.ball(R * 0.12, '#ef7d72', s * R * 0.6, y - R * 0.28, R * 0.71, { scale: [1.15, 0.8, 0.45], seg: 12 });
-    k.pill(R * 0.032, R * 0.16, shade(HAIRS[look.hair], 0.8), s * R * 0.37, y + R * 0.36, R * 0.86, { rot: [-0.35, 0, Math.PI / 2 + s * 0.16] });
+    k.pill(R * 0.032, R * 0.16, shade(locks, 0.8), s * R * 0.37, y + R * 0.36, R * 0.86, { rot: [-0.35, 0, Math.PI / 2 + s * 0.16] });
   }
   k.ball(R * 0.085, shade(skin, 0.9), 0, y - R * 0.12, R * 0.97, { seg: 12 });
   if (dino) {
@@ -137,10 +138,14 @@ export function makePerson(look, adult = false) {
       k.ball(R * 0.06, '#1b1822', s * R * 0.52, y + R * 1.13, R * 0.41, { seg: 10 });
     }
     for (let i = 0; i < 4; i++) k.add(new THREE.ConeGeometry(R * 0.2, R * 0.4, 4), '#ffb81f', { at: [0, y + Math.cos(i * 0.5) * R * 1.25, -Math.sin(i * 0.5) * R * 1.25 - 0.01], rot: [-i * 0.5, 0, 0], mat: 'cloth' });
-  } else hair(k, look.style, HAIRS[look.hair], R, y);
+  } else hair(k, look.style, locks, R, y);
   if (look.extra === 'cap' && !dino) {
     k.add(new THREE.SphereGeometry(R * 1.17, 28, 12, 0, Math.PI * 2, 0, 1.3), '#2f7fd6', { at: [0, y + R * 0.12, -R * 0.05], rot: [-0.16, 0, 0], mat: 'cloth' });
     k.cyl(R * 0.62, R * 0.62, 0.02, '#ffb81f', 0, y + R * 0.44, R * 1.05, { scale: [1.15, 1, 0.85], rot: [0.12, 0, 0], mat: 'cloth' });
+  }
+  if (look.extra === 'hat' && !dino) {
+    k.add(new THREE.ConeGeometry(R * 2.05, R * 0.95, 24), '#e8c878', { at: [0, y + R * 0.98, -R * 0.05], rot: [-0.12, 0, 0], mat: 'cloth' });
+    k.ring(R * 1.12, R * 0.05, '#e4432f', 0, y + R * 0.86, -R * 0.03, { rot: [Math.PI / 2 - 0.12, 0, 0], mat: 'cloth' });
   }
   if (look.extra === 'crown') {
     k.cyl(R * 0.84, R * 0.76, 0.06, '#ffc928', 0, y + R * 0.86, 0);
@@ -282,6 +287,23 @@ export function poseFor(name, t, P) {
     case 'shake': return { la: -1.5, ra: -1.5, le: -0.15, re: -0.15, lean: 0.15 + S(t * 22) * 0.12 };
     case 'cook': return { la: -0.55, le: -0.7, ra: -0.75 + S(t * 4) * 0.12, re: -0.75, rz: S(t * 4 + 1.57) * 0.15, nod: 0.3 };
     case 'sweep': return { la: -0.75 + S(t * 2.6) * 0.3, ra: -0.55 + S(t * 2.6) * 0.3, le: -0.6, re: -0.8, lz: -0.2, rz: -0.1, lean: 0.12, sway: S(t * 2.6) * 0.06, nod: 0.25 };
+    case 'dance': return { y: Math.abs(S(t * 6)) * 0.05, la: -0.3 + S(t * 6) * 0.5, ra: -0.3 - S(t * 6) * 0.5, lz: 1.3 + S(t * 6) * 0.5, rz: 1.3 - S(t * 6) * 0.5, le: -0.9, re: -0.9, ll: Math.max(0, S(t * 6)) * -0.6, rl: Math.max(0, -S(t * 6)) * -0.6, lk: 0.1 + Math.max(0, S(t * 6)) * 0.9, rk: 0.1 + Math.max(0, -S(t * 6)) * 0.9, sway: S(t * 6) * 0.16, roll: S(t * 6) * -0.15 };
+    case 'ride': return { y: 0.12, ll: -1.0 + S(t) * 0.5, rl: -1.0 - S(t) * 0.5, lk: 1.25 - S(t) * 0.45, rk: 1.25 + S(t) * 0.45, lean: 0.3, la: -1.05, ra: -1.05, le: -0.25, re: -0.25, lz: 0.1, rz: 0.1, nod: -0.2 };
+    case 'drive': return { y: down, ...SIT, lk: 1.2, rk: 1.2, la: -1.15, ra: -1.15, le: -0.4, re: -0.4, lean: 0.12 };
+    case 'saddle': return { y: -P.hip + 0.1, ll: -1.0, rl: -1.0, lk: 1.1, rk: 1.1, open: 0.62, la: -0.7, ra: -0.7, le: -0.5, re: -0.5, sway: S(t * 2.5) * 0.06, nod: -0.05 };
+    case 'skip': return { la: 0.1, ra: 0.1, lz: 0.75, rz: 0.75, le: -0.7, re: -0.7, lk: 0.2, rk: 0.2, ll: -0.1, rl: -0.1 };
+    case 'peer': return { la: -1.5, ra: -1.5, le: -1.2, re: -1.2, lz: -0.2, rz: -0.2, lean: 0.12, nod: -0.05 };
+    case 'batter': return { la: -1.9, ra: -1.9, le: -0.6, re: -0.6, lz: -0.3, rz: -0.3, sway: 0.15 };
+    case 'hang': return { la: -3.0 + S(t * 5) * 0.22, ra: -3.0 - S(t * 5) * 0.22, le: -0.05, re: -0.05, lz: 0.05, rz: 0.05, ll: S(t * 5) * 0.4 - 0.2, rl: -S(t * 5) * 0.4 - 0.2, lk: 0.6, rk: 0.6, sway: S(t * 5) * 0.09 };
+    case 'climb': return { la: -2.2 + S(t * 8) * 0.4, ra: -2.2 - S(t * 8) * 0.4, le: -0.7, re: -0.7, ll: -0.8 + S(t * 8) * 0.5, rl: -0.8 - S(t * 8) * 0.5, lk: 1.1, rk: 1.1 };
+    case 'crouch': return { y: -P.hip * 0.42, ll: -1.75, rl: -1.75, lk: 2.2, rk: 2.2, lean: 0.55, la: -1.7, ra: -1.7, le: -1.9, re: -1.9, lz: -0.25, rz: -0.25, nod: 0.1, sway: S(t * 14) * 0.015 };
+    case 'fish': return { la: -0.95, ra: -1.1, le: -0.55, re: -0.4, lz: -0.2, rz: -0.12, nod: 0.18, sway: S(t * 1.2) * 0.02 };
+    case 'ready': return { y: -P.hip * 0.06, ll: -0.35, rl: -0.35, lk: 0.6, rk: 0.6, la: -1.7, ra: -1.7, le: -0.9, re: -0.9, lz: -0.2, rz: -0.2, nod: -0.25 };
+    case 'hop': return { ll: -0.15, lk: 0.2, rl: 0.1, rk: 1.5, lz: 1.1, rz: 1.1, le: -0.2, re: -0.2, sway: S(t * 5) * 0.06 };
+    case 'push': return { la: -1.0, ra: -1.0, le: -0.35, re: -0.35, lz: 0.05, rz: 0.05, lean: 0.1 };
+    case 'swat': return { ra: -2.5 + Math.min(1, t * 3.4) * 1.9, re: -0.2, la: 0.4, lean: Math.min(1, t * 3.4) * 0.3 };
+    case 'blow': return { ra: -1.25, re: -1.6, rz: -0.1, la: 0.1, lean: 0.08, nod: -0.05 };
+    case 'stretch': return { la: -2.7, ra: -2.7, lz: 0.3 + S(t * 1.2) * 0.2, rz: 0.3 - S(t * 1.2) * 0.2, sway: S(t * 1.2) * 0.22, le: -0.1, re: -0.1 };
     default: return { y: S(t * 1.9) * 0.004, sway: S(t * 0.8) * 0.02, la: 0.05 + S(t * 1.9) * 0.02, look: S(t * 0.5) * 0.18 };
   }
 }

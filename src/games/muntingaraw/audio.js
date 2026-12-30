@@ -122,6 +122,19 @@ const SOUNDS = {
   spark: () => [79, 86].forEach((n, i) => bar(n, 0.14, i * 0.06)),
   lava: () => (tone(70, 1.4, 0.3, { to: 45, type: 'sawtooth' }), hiss(200, 1.4, 0.3, { q: 1 })),
   sizzle: () => hiss(5000, 0.9, 0.2, { to: 1800, q: 0.5 }),
+  coin: () => [88, 93].forEach((n, i) => bar(n, 0.13, i * 0.07, 0.4)),
+  ring: () => [0, 0.14].forEach((at) => (tone(2100, 0.3, 0.08, { at }), tone(3150, 0.22, 0.05, { at }))),
+  honk: () => [0, 0.2].forEach((at) => (tone(392, 0.13, 0.09, { type: 'square', at }), tone(494, 0.13, 0.07, { type: 'square', at }))),
+  quack: () => [0, 0.17].forEach((at) => tone(520, 0.12, 0.09, { to: 330, type: 'sawtooth', at })),
+  cluck: () => [0, 0.12, 0.3].forEach((at) => tone(760, 0.06, 0.1, { to: 520, type: 'triangle', at })),
+  meow: () => (tone(620, 0.22, 0.09, { to: 960, type: 'triangle', attack: 0.05 }), tone(960, 0.3, 0.08, { to: 560, type: 'triangle', at: 0.2, attack: 0.02 })),
+  giggle: () => [0, 0.1, 0.2, 0.31].forEach((at, i) => tone(820 + (i % 2) * 190, 0.08, 0.08, { to: 1050, type: 'triangle', at })),
+  whistle: () => (tone(1500, 0.16, 0.08, { to: 2300 }), tone(1700, 0.24, 0.08, { to: 2600, at: 0.2 })),
+  plop: () => tone(300, 0.16, 0.24, { to: 900 }),
+  blow: () => hiss(900, 0.3, 0.05, { to: 1800, q: 2 }),
+  moo: () => tone(150, 1.1, 0.16, { to: 105, type: 'sawtooth', attack: 0.15 }),
+  shutter: () => [0, 0.09].forEach((at) => hiss(3400, 0.04, 0.25, { at, q: 1 })),
+  boom: () => (hiss(160, 0.9, 0.3, { to: 70, q: 0.7 }), hiss(4200, 0.8, 0.05, { at: 0.15, q: 0.5 })),
   lullaby: () => [67, 64, 60, 62, 64, 60].forEach((n, i) => bar(n, 0.12, i * 0.42, 1.6)),
 };
 
@@ -136,7 +149,7 @@ const CHORDS = [[60, 64, 67, 72], [57, 60, 64, 69], [65, 69, 72, 77], [55, 59, 6
 export function ambience(g, inside) {
   if (!ac || ac.state !== 'running') return;
   const t = ac.currentTime;
-  const live = g.screen === 'play' || g.screen === 'title' || g.screen === 'create' || g.screen === 'dress';
+  const live = g.screen === 'play' || g.screen === 'title' || g.screen === 'create' || g.screen === 'dress' || g.screen === 'talk' || g.screen === 'shop' || g.screen === 'book';
   beds.rain.gain.setTargetAtTime(live ? g.rain * (inside ? 0.05 : 0.13) : 0, t, 0.3);
   beds.muffle.frequency.setTargetAtTime(inside ? 700 : 2600, t, 0.3);
   if (muted || !live) {

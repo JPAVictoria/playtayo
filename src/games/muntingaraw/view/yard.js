@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUBBLER, FURNITURE, HOUSE, PUDDLES, SWING, TRAMPOLINE, YARD } from '../layout.js';
+import { BUBBLER, FENCES, FURNITURE, HOUSE, PUDDLES, RAMPS, SWING, TOWN, TOWN_BOXES, TRAMPOLINE, YARD, inPond } from '../layout.js';
 import { BUBBLES_AT, TRAMPOLINE_AT } from '../constants.js';
 import { Kit } from './shapes.js';
 
@@ -16,41 +16,21 @@ const WHITE = '#fff8ea';
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
-function tree(k, x, z, s, a, b) {
-  k.cyl(0.13 * s, 0.2 * s, 1.5 * s, BARK, x, 0, z, { seg: 10 });
-  for (let i = 0; i < 6; i++) k.ball((0.62 + rnd() * 0.3) * s, i % 2 ? a : b, x + Math.sin(i * 1.1) * 0.5 * s, (1.8 + (i % 3) * 0.45) * s, z + Math.cos(i * 1.1) * 0.5 * s, { seg: 14 });
-}
-
-function neighbor(k, x, z, yaw, wall, roof, w = 7, h = 2.9) {
-  // Built facing +z, then turned.
-  const [s, c] = [Math.sin(yaw), Math.cos(yaw)];
-  const p = (a, b) => [x + a * c + b * s, z - a * s + b * c];
-  const put = (bw, bh, bd, col, a, y, b, o = {}) => k.box(bw, bh, bd, col, p(a, b)[0], y, p(a, b)[1], { ...o, rot: [0, yaw, 0] });
-  put(w, h, 5, wall, 0, 0, 0);
-  for (const q of [-1, 1]) {
-    const e = new THREE.Euler(q * 0.5, 0, 0);
-    const m = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0)).multiply(new THREE.Quaternion().setFromEuler(e)));
-    const [rx, rz] = p(0, q * 1.5);
-    k.box(w + 0.8, 0.2, 3.7, roof, rx, h + 0.6, rz, { rot: [m.x, m.y, m.z], r: 0.08 });
-  }
-  put(1, 2, 0.12, RED, 0, 0, 2.5);
-  for (const q of [-1, 1]) {
-    put(1.35, 1.25, 0.1, WHITE, q * w * 0.31, 1, 2.5);
-    put(1.12, 1.02, 0.12, '#9fd3ea', q * w * 0.31, 1.11, 2.51, { mat: 'shiny' });
-  }
-}
-
 export function makeYard(scene) {
   const root = new THREE.Group();
   scene.add(root);
   let k = new Kit();
   // Ground, street and paths. Tops sit a hair apart so they don't flicker.
-  k.box(170, 0.4, 170, '#7cbf57', 1, -0.42, 4, { r: 0.01 });
-  k.box(170, 0.4, 6.4, '#8b8c95', 1, -0.402, 21.8, { r: 0.01 });
-  for (const z of [18, 25.6]) k.box(170, 0.4, 1.3, '#d9d2c3', 1, -0.395, z, { r: 0.01 });
-  for (let i = -20; i < 21; i++) k.box(1.5, 0.02, 0.16, '#fff4c9', i * 4, -0.009, 21.8, { r: 0.004 });
+  k.box(320, 0.4, 260, '#7cbf57', 5, -0.42, 4, { r: 0.01 });
+  k.box(320, 0.4, 6.4, '#8b8c95', 1, -0.402, 21.8, { r: 0.01 });
+  for (const z of [18, 25.6]) k.box(320, 0.4, 1.3, '#d9d2c3', 1, -0.395, z, { r: 0.01 });
+  for (let i = -34; i < 36; i++) k.box(1.5, 0.02, 0.16, '#fff4c9', i * 4, -0.009, 21.8, { r: 0.004 });
   for (let i = 0; i < 9; i++) k.cyl(0.52 + rnd() * 0.1, 0.56, 0.03, i % 2 ? '#e2cda4' : '#d6bd90', 1.05 + (i % 2 ? 0.1 : -0.1), -0.02, 6.6 + i * 1.22, { seg: 9, rot: [0, i, 0] });
   for (let i = 0; i < 3; i++) k.cyl(0.48, 0.5, 0.03, '#e2cda4', 8.9 + i * 0.75, -0.02, 1.4 - i * 1.1, { seg: 9 });
+  for (const [x, z, n, dx, dz] of [[-25, 10.8, 8, 0, 0.95], [-33.4, 11.8, 7, 0, 0.95], [26, 16.2, 2, 0, 0.9], [51.5, 10.8, 8, 0, 0.95], [42.9, 11.6, 7, 0.1, 0.95], [-19.3, 14.6, 4, 0, 0.9], [-16.6, 14.2, 2, -0.9, 0], [18.4, 12.8, 2, 0.9, 0.2]]) {
+    for (let i = 0; i < n; i++) k.cyl(0.46 + rnd() * 0.08, 0.5, 0.03, i % 2 ? '#e2cda4' : '#d6bd90', x + dx * i, -0.02, z + dz * i, { seg: 9, rot: [0, i, 0] });
+  }
+  for (const x of [1.05, 26, -33.4]) for (let i = 0; i < 7; i++) k.box(1.7, 0.02, 0.45, '#fff4c9', x, -0.008, 19.1 + i * 0.9, { r: 0.004 });
   k.box(2.2, 0.04, 1, '#d6bd90', 1.05, -0.03, 6.05, { r: 0.015 });
 
   // Picket fence with a gate, and hedges along the back
@@ -60,23 +40,13 @@ export function makeYard(scene) {
     for (let i = 0; i <= n; i++) k.box(0.17, 0.82, 0.05, WHITE, x0 + ((x1 - x0) * i) / n, 0, z0 + ((z1 - z0) * i) / n, { rot: [0, yaw, 0], r: 0.02 });
     for (const y of [0.22, 0.56]) k.box(Math.hypot(x1 - x0, z1 - z0), 0.08, 0.04, '#eadfc8', (x0 + x1) / 2, y, (z0 + z1) / 2, { rot: [0, yaw, 0], r: 0.015 });
   };
-  const { x0, x1, z0, z1 } = YARD;
-  fence(x0, z1, 0.3, z1);
-  fence(1.8, z1, x1, z1);
-  fence(x0, z0, x0, z1);
-  fence(x1, z0, x1, z1);
+  const { z0, z1 } = YARD;
+  for (const f of FENCES) fence(...f);
   for (const x of [0.2, 1.9]) k.box(0.2, 1.15, 0.2, WHITE, x, 0, z1).ball(0.14, RED, x, 1.22, z1, { mat: 'shiny' });
-  for (let i = 0; i < 5; i++) k.box(0.2, 0.85, 0.05, SUN, 0.42 + i * 0.315, 0.05, z1, { r: 0.02 });
-  k.box(1.5, 0.08, 0.06, RED, 1.05, 0.3, z1 + 0.03).box(1.5, 0.08, 0.06, RED, 1.05, 0.65, z1 + 0.03);
-  for (let i = 0; i < 24; i++) k.ball(0.85, i % 2 ? '#3f9a4d' : '#4cab57', x0 + 0.7 + i * 1.43, 0.5, z0 - 0.35, { scale: [1.05, 0.95, 0.75], seg: 12 });
-
-  // Neighbours and street trees
-  [[-17, 33, PI, '#f4a18a', '#6a5bb0'], [-6, 34, PI, '#ffe09a', '#3f8f9b'], [5, 33.5, PI, '#a8d6f0', '#d9583b'], [16.5, 34, PI, '#c9e4a5', '#b5442a'], [-28, 34, PI, '#a8d6f0', '#d9583b'], [28, 33.5, PI, '#f7c1d5', '#3f8f9b'],
-    [-11, -25, 0, '#ffe09a', '#d9583b'], [1.5, -26, 0, '#f7c1d5', '#6a5bb0'], [14, -25, 0, '#a8d6f0', '#b5442a'], [-35, 2, PI / 2, '#c9e4a5', '#6a5bb0'], [-35, -13, PI / 2, '#f4a18a', '#3f8f9b'], [37, 1, -PI / 2, '#ffe09a', '#3f8f9b'], [37, 14, -PI / 2, '#f4a18a', '#6a5bb0'],
-  ].forEach((n) => neighbor(k, ...n));
-  for (let i = 0; i < 11; i++) tree(k, -34 + i * 7, 27.6 + (i % 2) * 0.6, 1.1 + rnd() * 0.4, '#4aa556', '#63b75c');
-  for (let i = 0; i < 9; i++) tree(k, -28 + i * 7.3, -15 - (i % 3) * 1.6, 1.4 + rnd() * 0.7, '#3f9a4d', '#5cb15a');
-  for (let i = 0; i < 5; i++) for (const x of [-23, 25]) tree(k, x + (i % 2) * 2, -8 + i * 6, 1.3 + rnd() * 0.6, '#4aa556', '#7abf55');
+  // The gate stands open.
+  for (let i = 0; i < 5; i++) k.box(0.05, 0.85, 0.2, SUN, 0.32, 0.05, z1 - 0.25 - i * 0.29, { r: 0.02 });
+  for (const y of [0.3, 0.65]) k.box(0.06, 0.08, 1.4, RED, 0.36, y, z1 - 0.8);
+  for (let i = 0; i < 76; i++) k.ball(0.85, i % 2 ? '#3f9a4d' : '#4cab57', TOWN.x0 - 1 + i * 1.43, 0.5, z0 - 0.35, { scale: [1.05, 0.95, 0.75], seg: 12 });
 
   // Sandbox
   k.box(2.3, 0.05, 2.4, '#f0cf8c', 6.2, 0, 9.2, { mat: 'cloth' });
@@ -183,7 +153,8 @@ export function makeYard(scene) {
 
   // Grass and flowers, scattered where nothing else is
   const free = (x, z) =>
-    !(x > HOUSE.x0 - 0.4 && x < HOUSE.x1 + 0.4 && z > HOUSE.z0 - 0.4 && z < HOUSE.z1 + 0.5) && !(Math.abs(x - 1.05) < 1 && z > 5) && !(x > 4.8 && x < 7.6 && z > 7.8 && z < 10.6) && !(x > 10.4 && x < 13.8 && z > -3.4 && z < 0.3) && !(z > 17.1 && z < 26.4);
+    !(x > HOUSE.x0 - 0.4 && x < HOUSE.x1 + 0.4 && z > HOUSE.z0 - 0.4 && z < HOUSE.z1 + 0.5) && !(Math.abs(x - 1.05) < 1 && z > 5) && !(x > 4.8 && x < 7.6 && z > 7.8 && z < 10.6) && !(x > 10.4 && x < 13.8 && z > -3.4 && z < 0.3) && !(z > 17.1 && z < 26.4) && !(x > 19.2 && x < 34 && z > 3.2 && z < 16.8) && !inPond(x, z, 1.15) && !RAMPS.some(([a, b]) => Math.hypot(x - a, z - b) < 2.6) &&
+    !TOWN_BOXES.some((b) => x > b.x0 - 0.2 && x < b.x1 + 0.2 && z > b.z0 - 0.2 && z < b.z1 + 0.2);
   const scatter = (geo, mat, n, paint, area) => {
     const m = new THREE.InstancedMesh(geo, mat, n);
     const o = new THREE.Object3D();
@@ -204,30 +175,20 @@ export function makeYard(scene) {
   const plain = new THREE.MeshStandardMaterial({ roughness: 0.9 });
   const blade = new THREE.ConeGeometry(0.035, 0.2, 4);
   blade.translate(0, 0.08, 0);
-  const wide = { x0: -22, x1: 24, z0: -14, z1: 29 };
-  scatter(blade, plain, 3600, (o, i, x, z) => {
+  // In three patches, so the ones out of view cost nothing.
+  for (const [x0, x1, n] of [[-52, -16, 2600], [-16, 19, 2900], [19, 62, 2900]]) scatter(blade, plain, n, (o, i, x, z) => {
     o.position.set(x, -0.03, z);
     o.rotation.set((rnd() - 0.5) * 0.7, rnd() * 6, (rnd() - 0.5) * 0.7);
     o.scale.setScalar(0.6 + rnd() * 0.75);
     o.userData.color = ['#6cb14b', '#86ca5e', '#74bb50', '#95d16a'][i % 4];
-  }, wide);
+  }, { x0, x1, z0: -13, z1: 30 });
   const petal = new THREE.SphereGeometry(0.05, 8, 6);
-  scatter(petal, plain, 240, (o, i, x, z) => {
+  scatter(petal, plain, 620, (o, i, x, z) => {
     o.position.set(x, 0.11, z);
     o.rotation.set(0, 0, 0);
     o.scale.set(1, 0.55, 1).multiplyScalar(0.8 + rnd() * 0.6);
     o.userData.color = ['#ffffff', SUN, '#ee7fae', '#b795ec'][i % 4];
-  }, { x0: YARD.x0, x1: YARD.x1, z0: YARD.z0, z1: YARD.z1 });
-
-  // A jeepney goes by now and then.
-  k.box(4.3, 0.75, 1.75, '#e4432f', 0, 0.5, 0, { r: 0.12, mat: 'shiny' }).box(3.1, 0.16, 1.8, SUN, -0.55, 1.95, 0, { r: 0.07 }).box(3.1, 0.12, 1.79, SUN, -0.55, 0.85, 0, { r: 0.03 });
-  for (let i = 0; i < 5; i++) for (const s of [-1, 1]) k.box(0.08, 0.85, 0.08, WHITE, -2 + i * 0.72, 1.15, s * 0.8);
-  k.box(0.1, 0.65, 1.5, '#bfe3f5', 0.95, 1.25, 0, { rot: [0, 0, 0.2], mat: 'glass' }).box(1.15, 0.12, 1.5, BLUE, 1.6, 1.2, 0, { mat: 'shiny' }).box(0.1, 0.4, 1.1, '#c9ced6', 2.15, 0.62, 0, { mat: 'shiny' });
-  for (const x of [-1.35, 1.45]) for (const s of [-1, 1]) k.cyl(0.38, 0.38, 0.25, '#2b2a33', x, 0.26, s * 0.82, { rot: [PI / 2, 0, 0], seg: 22 }).cyl(0.17, 0.17, 0.27, '#d9dde2', x, 0.25, s * 0.83, { rot: [PI / 2, 0, 0], mat: 'shiny' });
-  for (const s of [-1, 1]) k.ball(0.12, '#fff3b8', 2.18, 0.82, s * 0.66, { mat: 'glow', seg: 12 });
-  k.box(1.9, 0.22, 0.03, WHITE, -0.6, 1.92, 0.91, { r: 0.01 });
-  const jeep = k.build();
-  root.add(jeep);
+  }, { ...TOWN, z1: YARD.z1 });
 
   let fade = 1;
   function update(g, dt, t, cam, at) {
@@ -249,9 +210,6 @@ export function makeYard(scene) {
     fade += ((hides ? 0.16 : 1) - fade) * (1 - Math.exp(-dt * 6));
     leaf.opacity = fade;
     leaf.depthWrite = fade > 0.9;
-    const trip = (t % 42) / 13;
-    jeep.visible = trip < 1;
-    jeep.position.set(-62 + trip * 126, Math.abs(Math.sin(t * 9)) * 0.03, 23.2);
   }
   return { update };
 }

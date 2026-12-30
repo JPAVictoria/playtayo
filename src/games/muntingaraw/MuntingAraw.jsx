@@ -4,6 +4,9 @@ import { createGame, frame, store } from './game.js';
 import { createInput } from './input.js';
 import { indoors } from './layout.js';
 import { createView } from './view/view.js';
+import { hearts } from './core.js';
+import { neighbor } from './neighbors.js';
+import { shelf } from './town.js';
 import Screens from './Screens.jsx';
 import './muntingaraw.css';
 
@@ -20,7 +23,17 @@ const shown = (g) => ({
   stars: g.stars,
   needs: Object.fromEntries(Object.entries(g.needs).map(([k, v]) => [k, Math.round(v)])),
   request: g.request && { text: g.request.text, count: g.request.count, n: g.request.n || 1 },
+  coins: g.coins,
+  favor: g.favor && { text: g.favor.text, count: g.favor.count, n: g.favor.n || 1, who: neighbor(g.favor.who).name },
   say: g.say?.text || '',
+  sayer: g.say?.who ? neighbor(g.say.who).name : g.look.parent,
+  talk: g.talk && { name: neighbor(g.talk.who).name, job: neighbor(g.talk.who).job, hearts: hearts(g, g.talk.who), text: g.talk.text, options: g.talk.options.map((o) => o.label) },
+  shop: g.screen === 'shop' ? shelf(g) : null,
+  tool: g.tool,
+  mini: g.mini && { kind: g.mini.kind, bite: g.mini.state === 'bite', shots: g.mini.shots, made: g.mini.made },
+  race: g.race && { secs: Math.floor(g.race.t), ring: g.race.i, count: g.race.count > 0 ? Math.ceil(g.race.count) : 0 },
+  riding: g.riding,
+  match: g.game && { kind: g.game.kind, secs: Math.ceil(g.game.t), got: g.game.got, need: g.game.need, count: g.game.count > 0 ? Math.ceil(g.game.count) : 0 },
   note: g.note?.text || '',
   target: g.target?.label || '',
   acting: g.kid.act ? (g.kid.swing ? 'swing' : g.kid.act.loop ? 'loop' : 'act') : '',
@@ -28,7 +41,7 @@ const shown = (g) => ({
   lava: g.lava ? { got: g.lava.got, ready: g.lava.grace <= 0, count: Math.ceil(g.lava.grace) } : null,
   help: g.help > 0,
   muted: g.muted,
-  dark: g.fade > 0.5,
+  dark: g.fade > 0.5 || (g.game?.kind === 'seek' && g.game.count > 0),
   drawing: g.screen === 'evening' ? g.drawings.at(-1) : null,
 });
 
@@ -67,16 +80,30 @@ export default function MuntingAraw({ onExit }) {
       frame(game, dt);
       view.render(game, dt);
       view.pace(real);
+      if (game.photo) {
+        // Straight after drawing, while the picture is still there to copy.
+        game.photo = false;
+        stage.toBlob((b) => {
+          if (!b) return;
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(b);
+          a.download = `munting-araw-day-${game.day}.png`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        });
+      }
       ambience(game, indoors(game.kid.x, game.kid.z));
 
-      // The speech bubble follows the parent without going through React.
+      // The speech bubble follows whoever is talking without going through React.
       const bubble = bubbleRef.current;
       if (bubble) {
-        const at = view.parentAt(game);
+        const at = view.speakerAt(game);
         bubble.classList.toggle('ma-far', !at);
         bubble.style.left = at ? `${at[0] * 100}%` : '';
         bubble.style.top = at ? `${at[1] * 100}%` : '';
       }
+      // The aiming marker moves every frame, so it skips React too.
+      if (game.mini?.kind === 'hoop') box.style.setProperty('--aim', `${game.mini.x * 100}%`);
       const next = shown(game);
       const key = JSON.stringify(next);
       if (key !== was) {

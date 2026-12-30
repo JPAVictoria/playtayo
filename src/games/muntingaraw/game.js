@@ -1,13 +1,16 @@
 import {
-  BEDTIME, BUBBLES_AT, DOG, EVENING, HOURS_PER_SEC, JUMP, KIDS, NEEDS, OUTFITS, EXTRAS, RUN, STEP, TRAMPOLINE_AT, UNLOCKS, WAKE, WALK,
+  ALLOWANCE, BEDTIME, BIKE_SPEED, BUBBLES_AT, DOG, EVENING, HOURS_PER_SEC, JUMP, KIDS, NEEDS, OUTFITS, EXTRAS, RUN, STEP, TRAMPOLINE_AT, UNLOCKS, WAKE, WALK,
 } from './constants.js';
 import {
-  BOXES, HOUSE, LAVA_SPOTS, NODES, PUDDLES, SWING, TOYS, TOY_SPOTS, TRAMPOLINE, YARD, indoors, nearestNode, roomAt, route,
+  BOXES, HOUSE, LAVA_SPOTS, NODES, PUDDLES, RAMPS, SWING, TOYS, TOY_SPOTS, TOWN, TRAMPOLINE, YARD, inYard, indoors, nearestNode, roomAt, route,
 } from './layout.js';
 import { move, turnTo } from './physics.js';
 import { REQUESTS, THINGS } from './things.js';
 import { loadSave, writeSave } from './save.js';
 import { play, setMuted } from './audio.js';
+import { begins, clamp, did, fx, give, near, note, pickOne, say, star, stepWords, stopAct, val } from './core.js';
+import { neighbor } from './neighbors.js';
+import { choose, closeTalk, dig, miniPress, nextTool, openTreasure, petCat, raceTarget, startMini, startTown, stepCars, stepTown, talkTo, toolTarget } from './town.js';
 
 const MEALS = [
   { name: 'breakfast', from: 7.3, to: 10 },
@@ -17,16 +20,12 @@ const MEALS = [
 const LAVA_SPARKS = 6;
 const LAVA_STAND = 5; // seconds before a spot sinks
 const DOG_BOUNDS = { x0: YARD.x0, x1: YARD.x1, z0: HOUSE.z1 + 0.7, z1: YARD.z1 };
-const pickOne = (list) => list[Math.floor(Math.random() * list.length)];
-const near = (a, x, z) => Math.hypot(a.x - x, a.z - z);
-const val = (v, g) => (typeof v === 'function' ? v(g) : v);
-const clamp = (v) => Math.min(100, Math.max(0, v));
 
 export function createGame(input) {
   const saved = loadSave();
   const g = {
     input,
-    screen: 'title', // title, create, play, pause, dress, evening
+    screen: 'title', // title, create, play, pause, dress, talk, shop, book, evening
     saved: !!saved,
     look: saved?.look || { ...KIDS.boy },
     needs: saved?.needs || Object.fromEntries(NEEDS.map((n) => [n.id, 75])),
@@ -35,6 +34,7 @@ export function createGame(input) {
     plants: saved?.plants || 0,
     lavaBest: saved?.lavaBest || 0,
     drawings: saved?.drawings || [],
+    ...street(saved),
     muted: false,
     time: 0,
     cam: { yaw: 0, pitch: 0.55, dist: 8.5 },
@@ -44,6 +44,21 @@ export function createGame(input) {
   startDay(g, saved?.hour ?? WAKE, saved?.watered || false, saved?.did || []);
   return g;
 }
+
+// What the child keeps from the street: money, friends and collections.
+const street = (from) => ({
+  coins: from?.coins ?? ALLOWANCE,
+  friends: from?.friends || {},
+  tally: from?.tally || {},
+  stickers: from?.stickers || [],
+  owned: from?.owned || { bike: true },
+  paint: from?.paint || 0,
+  raceBest: from?.raceBest || 0,
+  ropeBest: from?.ropeBest || 0,
+  bag: from?.bag || {},
+  caught: from?.caught || {},
+  fish: from?.fish || {},
+});
 
 function startDay(g, hour = WAKE, watered = false, did = []) {
   const woke = hour < WAKE + 0.2;
@@ -64,11 +79,13 @@ function startDay(g, hour = WAKE, watered = false, did = []) {
   g.meal = null;
   g.ate = {};
   g.request = null;
+  g.given = {}; // presents the parent already got today
   g.nextRequest = 14;
   g.recent = [];
   g.lava = null;
   g.say = null;
   g.note = null;
+  g.waiting = [];
   g.fade = 1;
   g.ending = 0;
   g.help = g.day === 1 && woke ? 26 : 0;
@@ -78,18 +95,19 @@ function startDay(g, hour = WAKE, watered = false, did = []) {
   };
   if (!woke) Object.assign(g.kid, { x: -3.6, z: 1.4 });
   g.parent = { x: NODES.stove[0], z: NODES.stove[1], yaw: Math.PI, node: 'stove', path: [], wait: 8, pose: 'cook', stride: 0, speed: 0, hug: 0 };
-  g.dog = { x: 11, y: 0, z: 9, yaw: 0, vx: 0, vz: 0, stride: 0, mode: 'sit', t: 2, to: [11, 9], happy: 0 };
+  g.dog = { x: 11, y: 0, z: 9, yaw: 0, vx: 0, vz: 0, stride: 0, mode: 'sit', t: 2, to: [11, 9], happy: 0, heel: false };
   g.ball = { x: 3.4, y: 0.13, z: 8.2, vx: 0, vy: 0, vz: 0, at: 'ground', thrown: false };
   const spots = [...TOY_SPOTS].sort(() => Math.random() - 0.5);
   g.toys = TOYS.map((id, i) => ({ id, x: spots[i][0], y: 0, z: spots[i][1], away: false }));
   g.target = null;
+  startTown(g);
 }
 
 // ---- What the menus call ----
 
 export function begin(g, look) {
   // A brand new child: everything starts over.
-  Object.assign(g, { look, day: 1, stars: 0, plants: 0, lavaBest: 0, drawings: [], saved: true });
+  Object.assign(g, { look, day: 1, stars: 0, plants: 0, lavaBest: 0, drawings: [], saved: true, ...street() });
   for (const n of NEEDS) g.needs[n.id] = 75;
   startDay(g);
   g.screen = 'play';
@@ -132,47 +150,11 @@ export function nextDay(g) {
 }
 export function store(g) {
   if (!g.saved || g.screen === 'title' || g.screen === 'create') return;
-  const { look, needs, day, hour, stars, plants, watered, lavaBest, did, drawings } = g;
+  const { look, needs, day, hour, stars, plants, watered, lavaBest, did: done, drawings, coins, friends, tally, stickers, owned, bag, caught, fish, paint, raceBest, ropeBest } = g;
+  const all = { look, needs, stars, plants, lavaBest, drawings, coins, friends, tally, stickers, owned, bag, caught, fish, paint, raceBest, ropeBest };
   // Closing the tab on the bedtime screen should wake up on the next day.
-  if (g.screen === 'evening') writeSave({ look, needs, day: day + 1, hour: WAKE, stars, plants, watered: false, lavaBest, did: [], drawings });
-  else writeSave({ look, needs, day, hour, stars, plants, watered, lavaBest, did, drawings });
-}
-
-// ---- Words, stars and the diary ----
-
-function say(g, text, secs = 4) {
-  g.say = { text, t: secs };
-}
-function note(g, text, secs = 3.5) {
-  g.note = { text, t: secs };
-}
-function fx(g, type, x, y, z) {
-  g.events.push({ type, x, y, z });
-}
-function star(g, n = 1) {
-  const before = g.stars;
-  g.stars += n;
-  play('star');
-  fx(g, 'star', g.kid.x, g.kid.y + 1.4, g.kid.z);
-  const won = UNLOCKS.find((u) => u.stars > before && u.stars <= g.stars);
-  if (won) note(g, `${g.stars} stars! You unlocked ${won.name}.`, 7);
-}
-function give(g, needs, k = 1) {
-  for (const [id, v] of Object.entries(needs)) g.needs[id] = clamp(g.needs[id] + v * k);
-}
-function did(g, what) {
-  if (!g.did.includes(what)) g.did.push(what);
-  const r = g.request;
-  if (r && r.did === what) {
-    r.count += 1;
-    if (r.count >= (r.n || 1)) {
-      g.request = null;
-      g.nextRequest = 22;
-      say(g, pickOne(['Very good! Here is a star.', `Thank you, ${g.look.name}!`, 'Wow, what a big help!', 'I am so proud of you!']));
-      give(g, { love: 10 });
-      star(g);
-    }
-  }
+  if (g.screen === 'evening') writeSave({ ...all, day: day + 1, hour: WAKE, watered: false, did: [] });
+  else writeSave({ ...all, day, hour, watered, did: done });
 }
 
 // ---- One frame ----
@@ -186,6 +168,7 @@ export function frame(g, dt) {
 
   const keys = g.input.takeKeys();
   for (const k of keys) press(g, k);
+  if (g.screen === 'title' || g.screen === 'create') stepCars(g, dt);
   if (g.screen !== 'play') return;
   g.acc += dt;
   while (g.acc >= STEP && g.screen === 'play') {
@@ -196,9 +179,24 @@ export function frame(g, dt) {
 
 function press(g, k) {
   if (k === 'KeyM') mute(g);
+  if (g.screen === 'talk') {
+    const n = /^Digit([1-9])$/.exec(k);
+    if (n) choose(g, n[1] - 1);
+    else if (k === 'Escape' || k === 'KeyE' || k === 'KeyP') closeTalk(g);
+    return;
+  }
+  if (g.screen === 'shop') {
+    if (k === 'Escape' || k === 'KeyE' || k === 'KeyP') closeTalk(g);
+    return;
+  }
+  if (k === 'KeyB' && (g.screen === 'play' || g.screen === 'book')) {
+    if (g.screen === 'book') resume(g);
+    else if (!g.ending) g.screen = 'book';
+    return;
+  }
   if (k === 'KeyP' || k === 'Escape') {
     if (g.screen === 'play') g.screen = 'pause';
-    else if (g.screen === 'pause' || g.screen === 'dress') resume(g);
+    else if (g.screen === 'pause' || g.screen === 'dress' || g.screen === 'book') resume(g);
     return;
   }
   if (k === 'Blur') {
@@ -212,14 +210,27 @@ function press(g, k) {
   const c = g.kid;
   if (k === 'Space') {
     if (c.swing) pump(g);
+    else if (g.mini) miniPress(g);
+    else if (g.riding) bikeHop(g);
     else if (!c.act && c.ground) {
       c.vy = JUMP * (g.needs.energy < 15 ? 0.85 : 1);
       c.ground = false;
       play('jump');
     }
   }
+  if (k === 'KeyQ' && !c.act && !g.riding) nextTool(g);
+  if (k === 'KeyF') callDog(g);
+  if (k === 'KeyR' && g.riding) play('ring');
+  if (k === 'KeyC') {
+    g.photo = true; // taken right after the next picture is drawn
+    play('shutter');
+    note(g, 'Click! Saved to your downloads.', 2);
+    did(g, 'photo');
+  }
   if (k === 'KeyE') {
-    if (c.act) {
+    if (g.game?.count > 0) return;
+    if (g.riding) hopOff(g);
+    else if (c.act) {
       if (c.act.t > 0.4) stopAct(g);
     } else use(g);
   }
@@ -231,12 +242,20 @@ function press(g, k) {
 function findTarget(g) {
   const c = g.kid;
   if (c.act || !c.ground) return null;
+  if (g.riding) return raceTarget(g) || { label: 'Get off the bicycle', run: hopOff };
+  if (g.game) return null;
   const [fx0, fz0] = [c.x + Math.sin(c.yaw) * 0.35, c.z + Math.cos(c.yaw) * 0.35];
   const at = (x, z) => Math.hypot(x - fx0, z - fz0);
   const parentNear = near(c, g.parent.x, g.parent.z) < 1.15;
 
+  const people = g.people
+    .filter((p) => p.out && near(c, p.x, p.z) < (neighbor(p.id).keeps && p.pose === 'idle' ? 2.6 : 1.5))
+    .map((p) => ({ d: at(p.x, p.z) - (near(c, p.x, p.z) > 1.5 ? 1.6 : 0.5), label: `Talk to ${neighbor(p.id).name}`, run: () => talkTo(g, p) }))
+    .sort((a, b) => a.d - b.d);
+
   if (c.hold) {
     const h = c.hold;
+    if (people.length) return people[0];
     if (h.kind === 'toy' && at(-2.2, -4.2) < 1.4) return { label: 'Put it in the toy box', run: putAway };
     if (h.kind === 'mango') {
       if (parentNear) return { label: `Give the mango to ${g.look.parent}`, run: giveMango };
@@ -246,7 +265,14 @@ function findTarget(g) {
     return { label: 'Put it down', run: putDown };
   }
 
-  const found = [];
+  const found = [...people];
+  if (parentNear) {
+    // Things brought home from the street
+    const home = [['errand', `Give ${g.look.parent} the eggs`, 'errand'], ['flower', `Give ${g.look.parent} the flower`, 'flowerHome'], ['fish', `Show ${g.look.parent} your fish`, 'fishHome']].find(([id]) => g.bag[id]);
+    if (home && (home[0] === 'errand' || !g.given[home[0]])) found.push({ d: at(g.parent.x, g.parent.z) - 0.9, label: home[1], run: () => bringHome(g, home) });
+  }
+  if (near(c, g.cat.x, g.cat.z) < 1) found.push({ d: at(g.cat.x, g.cat.z) - 0.3, label: 'Pet Muning', run: petCat });
+  if (g.owned.bike && at(g.bike.x, g.bike.z) < 1.1) found.push({ d: at(g.bike.x, g.bike.z) - 0.3, label: 'Ride your bicycle', run: hopOn });
   if (parentNear) found.push({ d: at(g.parent.x, g.parent.z) - 0.5, label: `Hug ${g.look.parent}`, run: hug });
   if (near(c, g.dog.x, g.dog.z) < 1 && g.dog.mode !== 'fetch') found.push({ d: at(g.dog.x, g.dog.z) - 0.2, label: `Pet ${DOG}`, run: pet });
   if (g.ball.at === 'ground' && !g.ball.thrown && at(g.ball.x, g.ball.z) < 0.75) found.push({ d: at(g.ball.x, g.ball.z) - 0.4, label: 'Pick up the ball', run: takeBall });
@@ -256,11 +282,12 @@ function findTarget(g) {
     const room = roomAt(c.x, c.z);
     for (const t of THINGS) {
       const d = at(...t.at);
-      if (d > t.r || (t.can && !t.can(g)) || room !== roomAt(...t.at)) continue;
+      if (d > t.r || (t.can && !t.can(g)) || room !== roomAt(...t.at) || (t.y !== undefined && Math.abs(c.y - t.y) > 0.5)) continue;
       found.push({ d, thing: t, label: val(t.label, g), run: () => startThing(g, t) });
     }
   }
-  return found.sort((a, b) => a.d - b.d)[0] || null;
+  if (!g.treasure.found && at(g.treasure.x, g.treasure.z) < 1) found.push({ d: at(g.treasure.x, g.treasure.z) - 0.5, label: 'Dig here!', run: dig });
+  return found.sort((a, b) => a.d - b.d)[0] || toolTarget(g);
 }
 
 function use(g) {
@@ -279,25 +306,10 @@ function startThing(g, t) {
     startLava(g);
     return;
   }
-  const spot = val(t.spot, g) || [c.x, c.y, c.z, c.yaw];
-  begins(g, { thing: t, id: t.id, pose: val(t.pose, g), time: val(t.time, g), loop: !!val(t.loop, g), give: t.give, sound: t.sound, spot });
+  const spot = (t.ride ? t.ride(0) : val(t.spot, g)) || [c.x, c.y, c.z, c.yaw];
+  if (t.mini) startMini(g, t.mini);
+  begins(g, { thing: t, id: t.id, pose: t.ride ? spot[4] : val(t.pose, g), time: val(t.time, g), loop: !!val(t.loop, g), give: t.give, sound: t.sound, spot });
   if (t.id === 'swing') c.swing = { a: 0.3, v: 0, best: 0 };
-}
-
-function begins(g, act) {
-  const c = g.kid;
-  c.act = { t: 0, beat: 0, from: [c.x, c.y, c.z], ...act };
-  c.vx = c.vy = c.vz = 0;
-}
-
-function stopAct(g) {
-  const c = g.kid;
-  const a = c.act;
-  if (!a) return;
-  if (a.loop && a.t > 2.5 && !a.counted) did(g, val(a.thing.did, g));
-  [c.x, c.y, c.z] = a.from;
-  c.act = null;
-  c.swing = null;
 }
 
 // A gentle nudge towards doing something different: the same fun is less fun each time.
@@ -356,11 +368,29 @@ function finish(g, a) {
     } else if (watching) say(g, 'I saw that! Just one, okay?');
     else note(g, 'Nobody saw. Sneaky!');
   }
-  if (id === 'gate') note(g, `Aling Nena waves back. "Good day, ${g.look.name}!"`);
+  if (id === 'dig') openTreasure(g);
+  if (id === 'scope') note(g, pickOne(g.hour > 18.4 ? ['Three stars in a row! That is Orion, the hunter.', 'You can see craters on the moon!', 'A shooting star! Make a wish.'] : ['You can see all the way to the pond!', 'Lola Cora is talking to her flowers.', 'A bird is looking right back at you.']), 4.5);
+  if (id === 'treehouse') note(g, 'The secret club! Jump off the front to get down.');
+  if (id === 'wash') {
+    g.washed = true;
+    fx(g, 'bubble', 39.5, 1.2, 15);
+    note(g, 'Reyna is so shiny you can see your face!');
+  }
+  if (id === 'coraWater') g.coraWatered = true;
+  if (id === 'nest') {
+    g.eggs -= 1;
+    g.bag.egg = (g.bag.egg || 0) + 1;
+    note(g, 'A warm egg! Someone would like that.');
+  }
+  if (id === 'flowers') {
+    g.flowers -= 1;
+    g.bag.flower = (g.bag.flower || 0) + 1;
+    note(g, 'A flower for your pocket. Who is it for?');
+  }
   if (id === 'draw') say(g, 'Oh, that is beautiful! I will put it on the fridge.');
   if (id === 'pet' || id === 'hug') fx(g, 'heart', c.x, 1.4, c.z);
   if (id === 'mangoSnack') c.hold = null;
-  stopAct(g);
+  stopAct(g, true);
 }
 
 function hug(g) {
@@ -371,6 +401,52 @@ function hug(g) {
   begins(g, { id: 'hug', did: 'hug', pose: 'hug', time: 2.2, give: { love: 34 }, sound: 'hug', spot: [p.x - Math.sin(yaw) * 0.36, 0, p.z - Math.cos(yaw) * 0.36, yaw] });
   if (!g.request && !g.say) say(g, pickOne([`I love you, ${g.look.name}.`, 'Come here, my little one!', 'Best hug ever.']));
 }
+function bringHome(g, [id, , word]) {
+  g.bag[id] -= 1;
+  g.given[id] = true;
+  give(g, { love: 14 });
+  fx(g, 'heart', g.parent.x, 2, g.parent.z);
+  if (id === 'errand') g.coins += 5;
+  say(g, { errand: 'Not one broken! You can keep the change.', flower: 'For me? I will put it in water right away.', fish: 'You caught that? We will have it for dinner!' }[id]);
+  did(g, word);
+}
+
+// ---- The bicycle ----
+
+function hopOn(g) {
+  g.riding = true;
+  g.tool = null;
+  Object.assign(g.kid, { x: g.bike.x, z: g.bike.z, yaw: g.bike.yaw, vx: 0, vz: 0 });
+  play('ring');
+  did(g, 'bike');
+}
+function hopOff(g) {
+  g.riding = false;
+  g.kid.trick = 0;
+  if (g.race) {
+    g.race = null;
+    note(g, 'You left the race.');
+  }
+  if (g.dog.mode === 'basket') Object.assign(g.dog, { mode: 'heel', y: 0, mark: g.trail.at(-1)?.[3] || 0 });
+  Object.assign(g.bike, { x: g.kid.x, z: g.kid.z, yaw: g.kid.yaw });
+  play('step');
+}
+
+// On the ground Space is a hop; in the air it is a spin.
+function bikeHop(g) {
+  const c = g.kid;
+  if (c.ground) {
+    c.vy = 3.7;
+    c.ground = false;
+    play('jump');
+  } else if (!c.trick && c.y > 0.25) {
+    c.trick = 0.001;
+    play('whoosh');
+    give(g, { fun: 6 });
+    did(g, 'trick');
+  }
+}
+
 function pet(g) {
   const d = g.dog;
   d.mode = 'sit';
@@ -424,7 +500,7 @@ function throwBall(g) {
   Object.assign(g.ball, { at: 'ground', thrown: true, x: c.x, y: c.y + 1, z: c.z, vx: Math.sin(c.yaw) * 6.5, vy: 4.2, vz: Math.cos(c.yaw) * 6.5 });
   c.squash = 0.4;
   play('jump');
-  if (!indoors(c.x, c.z)) Object.assign(g.dog, { mode: 'fetch', t: 14 });
+  if (!indoors(c.x, c.z) && (inYard(c.x, c.z) || g.dog.heel)) Object.assign(g.dog, { mode: 'fetch', t: 14 });
   else g.ball.thrown = false;
 }
 function pump(g) {
@@ -503,6 +579,7 @@ function step(g, dt) {
       g.drawings = [...g.drawings, { day: g.day, look: { ...g.look }, did: [...g.did], rain: !!g.showers }].slice(-3);
       // A night's sleep. Hunger comes back by morning.
       Object.assign(g.needs, { energy: 100, food: Math.max(35, g.needs.food - 25), love: Math.max(45, g.needs.love), fun: Math.max(40, g.needs.fun - 10), clean: Math.max(30, g.needs.clean - 8) });
+      g.coins += ALLOWANCE; // tomorrow's pocket money
       g.screen = 'evening';
       store(g);
       play('lullaby');
@@ -511,7 +588,7 @@ function step(g, dt) {
   }
   g.hour += dt * HOURS_PER_SEC;
   g.help = Math.max(0, g.help - dt);
-  for (const k of ['say', 'note']) if (g[k] && (g[k].t -= dt) <= 0) g[k] = null;
+  stepWords(g, dt);
 
   for (const n of NEEDS) g.needs[n.id] = clamp(g.needs[n.id] - n.fall * dt);
   const raining = g.showers && g.hour > g.showers[0] && g.hour < g.showers[1];
@@ -531,6 +608,7 @@ function step(g, dt) {
   c.squash = Math.max(0, c.squash - dt * 4);
   g.target = findTarget(g);
 
+  stepTown(g, dt);
   stepMeals(g);
   stepParent(g, dt);
   stepDog(g, dt);
@@ -551,6 +629,10 @@ function step(g, dt) {
 
 function endDay(g) {
   g.lava = null;
+  g.game = null;
+  g.riding = false;
+  g.race = null;
+  if (g.dog.mode === 'basket') Object.assign(g.dog, { mode: 'heel', y: 0 });
   g.ending = 0.001;
 }
 
@@ -560,22 +642,24 @@ function walk(g, dt) {
   const on = (...k) => k.some((x) => held.has(x));
   let mx = (on('KeyD', 'ArrowRight') ? 1 : 0) - (on('KeyA', 'ArrowLeft') ? 1 : 0);
   let mz = (on('KeyS', 'ArrowDown') ? 1 : 0) - (on('KeyW', 'ArrowUp') ? 1 : 0);
+  if (g.game?.count > 0) mx = mz = 0;
   const len = Math.hypot(mx, mz) || 1;
   [mx, mz] = [mx / len, mz / len];
   const [s, k] = [Math.sin(g.cam.yaw), Math.cos(g.cam.yaw)];
   const wx = mx * k + mz * s;
   const wz = mz * k - mx * s;
   const tired = g.needs.energy < 15 || g.needs.food < 10;
-  const top = (on('ShiftLeft', 'ShiftRight') && !tired ? RUN : WALK) * (tired ? 0.7 : 1);
-  const grip = 1 - Math.exp(-dt * (c.ground ? 14 : 5));
+  const fast = on('ShiftLeft', 'ShiftRight') && !tired;
+  const top = (g.riding ? (fast ? BIKE_SPEED : 5) : fast ? RUN : WALK) * (tired ? 0.7 : 1);
+  const grip = 1 - Math.exp(-dt * (g.riding ? 3.2 : c.ground ? 14 : 5));
   c.vx += (wx * top - c.vx) * grip;
   c.vz += (wz * top - c.vz) * grip;
-  if (mx || mz) c.yaw = turnTo(c.yaw, Math.atan2(wx, wz), 1 - Math.exp(-dt * 13));
+  if (mx || mz) c.yaw = turnTo(c.yaw, Math.atan2(wx, wz), 1 - Math.exp(-dt * (g.riding ? 6 : 13)));
 
   const boxes = g.stars >= TRAMPOLINE_AT ? [...BOXES, TRAMPOLINE] : BOXES;
   const air = !c.ground;
   const [ox, oz] = [c.x, c.z];
-  const under = move(c, boxes, dt, YARD);
+  const under = move(c, boxes, dt, TOWN);
   const went = Math.hypot(c.x - ox, c.z - oz);
   c.speed = went / dt;
   if (c.ground && air) {
@@ -592,6 +676,30 @@ function walk(g, dt) {
     const before = Math.floor(c.stride * 2);
     c.stride += went / (0.62 + c.speed * 0.13);
     if (Math.floor(c.stride * 2) !== before && c.speed > 0.4) play(indoors(c.x, c.z) ? 'step' : 'grass');
+  }
+  if (g.riding) {
+    give(g, { fun: 0.12 * c.speed * dt });
+    if (c.trick) c.trick = c.trick + dt / 0.55 >= 1 ? 0 : c.trick + dt / 0.55;
+    if (c.ground && c.speed > 3.4 && RAMPS.some(([x, z]) => near(c, x, z) < 0.75)) {
+      c.vy = 4.2 + c.speed * 0.35;
+      c.ground = false;
+      play('boing');
+      give(g, { fun: 5 });
+      did(g, 'ramp');
+    }
+    if (indoors(c.x, c.z)) {
+      hopOff(g);
+      Object.assign(g.bike, { x: ox, z: oz });
+      say(g, 'No bicycles in the house, please!');
+    }
+  }
+  if (c.ground) {
+    // Where the child has been, for the dog to follow.
+    const p = g.trail.at(-1);
+    if (!p || near(c, p[0], p[2]) > 0.35) {
+      g.trail.push([c.x, c.y, c.z, (p?.[3] || 0) + 1]);
+      if (g.trail.length > 240) g.trail.shift();
+    }
   }
   puddles(g, air);
   if (g.rain > 0.5 && !indoors(c.x, c.z)) give(g, { fun: 0.9 * dt, clean: -0.25 * dt });
@@ -615,8 +723,14 @@ function stepAct(g, dt) {
   const a = c.act;
   const { held } = g.input;
   a.t += dt;
+  a.total += dt;
+  if (a.thing?.ride) {
+    const [x, y, z, yaw, pose] = a.thing.ride(a.total);
+    a.spot = [x, y, z, yaw];
+    a.pose = pose;
+  }
   // Slide into place.
-  const k = 1 - Math.exp(-dt * 12);
+  const k = 1 - Math.exp(-dt * (a.thing?.ride && a.total > 0.4 ? 40 : 12));
   c.x += (a.spot[0] - c.x) * k;
   c.y += (a.spot[1] - c.y) * k;
   c.z += (a.spot[2] - c.z) * k;
@@ -642,10 +756,11 @@ function stepAct(g, dt) {
   }
   a.beat -= dt;
   if (a.beat <= 0 && a.sound) {
-    a.beat = { snore: 1.7, piano: 0.28, tv: 0.24, munch: 0.5, brush: 0.26, scribble: 0.35, creak: 1.7, stir: 0.6, page: 2.2, block: 0.9, sand: 0.6, cloth: 0.9, splash: 1.1 }[a.sound] || 9;
+    a.beat = { snore: 1.7, piano: 0.28, tv: 0.24, munch: 0.5, brush: 0.26, scribble: 0.35, creak: 1.7, stir: 0.6, page: 2.2, block: 0.9, sand: 0.6, cloth: 0.9, splash: 1.1, quack: 0.8, step: 0.62, blow: 0.4, meow: 1.4, moo: 4.5 }[a.sound] || 9;
     play(a.sound);
     if (a.id === 'piano') fx(g, 'note', 5.4 + Math.random() * 0.8 - 0.4, 1.2, 5);
     if (a.id === 'bed') fx(g, 'zzz', c.x, 1.1, c.z - 0.9);
+    if (a.id === 'wand') fx(g, 'bubble', c.x + Math.sin(c.yaw) * 0.4, 1, c.z + Math.cos(c.yaw) * 0.4);
     if (a.id === 'tub') fx(g, 'bubble', c.x, 0.7, c.z + 0.4);
   }
   for (const [id, v] of Object.entries(a.give || {})) {
@@ -658,7 +773,7 @@ function stepAct(g, dt) {
       a.t -= a.time;
       a.t = Math.max(a.t, 0.61);
       g.uses[a.id] = (g.uses[a.id] || 0) + 1;
-      if (!a.counted) did(g, val(a.thing.did, g));
+      if (!a.counted && a.thing.did) did(g, val(a.thing.did, g));
       a.counted = true;
       if (a.id === 'tv' && g.uses.tv === 4) say(g, 'That is enough TV. Go and play outside!');
     }
@@ -701,6 +816,7 @@ function stepParent(g, dt) {
       if (r) {
         g.request = { ...r, count: 0 };
         g.recent = [...g.recent, r.id].slice(-5);
+        if (r.id === 'errand') g.bag.errand = 0;
         say(g, `${r.text}, please!`, 5);
         play('bell');
       } else g.nextRequest = 10;
@@ -710,7 +826,7 @@ function stepParent(g, dt) {
     g.toldBed = true;
     say(g, 'It is getting late. Time for bed soon.', 5);
   }
-  if (g.hour < 19) g.toldBed = false;
+  if (g.hour < 18) g.toldBed = false;
 
   if (p.path.length) {
     const [tx, tz] = NODES[p.path[0]];
@@ -748,13 +864,86 @@ function stepParent(g, dt) {
 
 // ---- Dog and ball ----
 
+function callDog(g) {
+  const d = g.dog;
+  d.heel = !d.heel;
+  play(d.heel ? 'whistle' : 'bark');
+  if (d.mode === 'fetch' || d.mode === 'eat') return;
+  if (d.mode === 'basket') d.y = 0;
+  if (d.heel) {
+    // Join the trail at its closest step.
+    const first = g.trail.reduce((a, b) => (a && near(d, a[0], a[2]) < near(d, b[0], b[2]) ? a : b), null);
+    Object.assign(d, { mode: 'heel', happy: 3, mark: first?.[3] || 0 });
+    note(g, `${DOG} is coming! Press F again to send him home.`);
+  } else goHome(g);
+}
+function goHome(g) {
+  const d = g.dog;
+  if (inYard(d.x, d.z) && !indoors(d.x, d.z) && d.z > HOUSE.z1 + 0.7) return Object.assign(d, { mode: 'sit', t: 1, y: 0 });
+  note(g, `${DOG} trots home.`);
+  return Object.assign(d, { mode: 'home', path: [...route(nearestNode(d.x, d.z), 'yard')] });
+}
+// Following on foot, or trotting home, the dog keeps to paths that are known to be clear.
+function trot(g, dt) {
+  const d = g.dog;
+  const c = g.kid;
+  let to = null;
+  let y = 0;
+  if (d.mode === 'home') {
+    if (!d.path.length) return Object.assign(d, { mode: 'sit', t: 2, y: 0, speed: 0 });
+    to = NODES[d.path[0]];
+    if (near(d, ...to) < 0.3) d.path.shift();
+  } else {
+    if (near(d, c.x, c.z) < 1.1) {
+      d.speed = 0;
+      d.yaw = turnTo(d.yaw, Math.atan2(c.x - d.x, c.z - d.z), 1 - Math.exp(-dt * 6));
+      return undefined;
+    }
+    // Along the child's own footsteps, only ever forwards: d.mark is the step to go to next.
+    const ahead = g.trail.filter((p) => p[3] >= d.mark);
+    const here = ahead.findLastIndex((p) => near(d, p[0], p[2]) < 0.4);
+    if (here >= 0) d.mark = ahead[here][3] + 1;
+    const p = ahead[here + 1] || [c.x, c.y, c.z];
+    to = [p[0], p[2]];
+    y = p[1];
+    if (!inYard(d.x, d.z) && !g.did.includes('dogWalk')) did(g, 'dogWalk');
+  }
+  const gap = near(d, ...to);
+  const far = near(d, c.x, c.z);
+  const s = Math.min(gap, (d.mode === 'home' ? 3.4 : far > 5 ? 7.5 : far > 2 ? 4.6 : 2.6) * dt);
+  if (gap > 1e-4) {
+    d.x += ((to[0] - d.x) / gap) * s;
+    d.z += ((to[1] - d.z) / gap) * s;
+    d.yaw = turnTo(d.yaw, Math.atan2(to[0] - d.x, to[1] - d.z), 1 - Math.exp(-dt * 10));
+  }
+  // Hop over whatever is in the way, such as the fence.
+  const over = BOXES.some((o) => o.id === 'fence' && d.x > o.x0 - 0.3 && d.x < o.x1 + 0.3 && d.z > o.z0 - 0.3 && d.z < o.z1 + 0.3);
+  d.y += ((over ? 1.25 : y) - d.y) * (1 - Math.exp(-dt * 12));
+  d.speed = 3;
+  d.stride += s / 0.7;
+  return undefined;
+}
+
 function stepDog(g, dt) {
   const d = g.dog;
   const c = g.kid;
   d.t -= dt;
   d.happy = Math.max(0, d.happy - dt);
+  if (d.heel && d.mode === 'sit' && d.t < 0) Object.assign(d, { mode: 'heel', mark: Math.max(d.mark || 0, (g.trail.at(-1)?.[3] || 0) - 12) });
+  if (!d.heel && (d.mode === 'sit' || d.mode === 'walk' || d.mode === 'follow') && !inYard(d.x, d.z)) goHome(g);
+  if (d.mode === 'heel' && g.riding && g.owned.basket && near(d, c.x, c.z) < 1.6) d.mode = 'basket';
+  if (d.mode === 'basket') {
+    Object.assign(d, { x: c.x + Math.sin(c.yaw) * 0.5, y: c.y + 0.5, z: c.z + Math.cos(c.yaw) * 0.5, yaw: c.yaw, speed: 0, happy: 1 });
+    if (!inYard(d.x, d.z) && !g.did.includes('dogWalk')) did(g, 'dogWalk');
+    return;
+  }
+  if (d.mode === 'heel' || d.mode === 'home') {
+    trot(g, dt);
+    return;
+  }
   let speed = 0;
-  const outside = !indoors(c.x, c.z) && c.z > HOUSE.z1;
+  const bounds = inYard(d.x, d.z) && d.z > HOUSE.z1 ? DOG_BOUNDS : TOWN;
+  const outside = !indoors(c.x, c.z) && (bounds === TOWN || (inYard(c.x, c.z) && c.z > HOUSE.z1));
   if (d.mode === 'fetch') {
     speed = 4.8;
     if (g.ball.at === 'ground') {
@@ -806,7 +995,7 @@ function stepDog(g, dt) {
   d.speed = speed;
   d.stride += (speed * dt) / 0.7;
   d.vy = d.vy || 0;
-  move(d, BOXES, dt, DOG_BOUNDS);
+  move(d, BOXES, dt, bounds);
 }
 
 function stepBall(g, dt) {
@@ -834,8 +1023,8 @@ function stepBall(g, dt) {
       [b.x, b.z] = [ox, oz];
     }
   }
-  if (b.x < YARD.x0 + 0.4 || b.x > YARD.x1 - 0.4) (b.vx *= -0.5), (b.x = ox);
-  if (b.z < YARD.z0 + 0.4 || b.z > YARD.z1 - 0.4) (b.vz *= -0.5), (b.z = oz);
+  if (b.x < TOWN.x0 + 0.4 || b.x > TOWN.x1 - 0.4) (b.vx *= -0.5), (b.x = ox);
+  if (b.z < TOWN.z0 + 0.4 || b.z > TOWN.z1 - 0.4) (b.vz *= -0.5), (b.z = oz);
   if (b.y < floor + 0.13) {
     b.y = floor + 0.13;
     if (b.vy < -1) play('thud');

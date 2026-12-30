@@ -6,6 +6,7 @@ import { makeEffects } from './effects.js';
 import { makeHouse } from './house.js';
 import { makePerson, poseFor, stridePose } from './people.js';
 import { Kit, disposeAll } from './shapes.js';
+import { makeTown } from './town.js';
 import { makeYard } from './yard.js';
 
 const vec = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -56,7 +57,7 @@ export function createView(canvas, box) {
   renderer.toneMapping = THREE.NeutralToneMapping;
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog('#cdebff', 42, 125);
-  const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.12, 220);
+  const camera = new THREE.PerspectiveCamera(40, 16 / 9, 0.12, 260);
 
   const fill = new THREE.HemisphereLight('#ffffff', '#c9a987', 1.6);
   const sun = new THREE.DirectionalLight('#ffffff', 2.6);
@@ -70,9 +71,10 @@ export function createView(canvas, box) {
 
   const house = makeHouse(scene);
   const yard = makeYard(scene);
+  const town = makeTown(scene);
   const effects = makeEffects(scene);
   // A fixed number of lamps, dimmed to nothing by day: changing the count would rebuild every shader.
-  const lamps = [...house.lamps.map(([x, y, z], i) => [x + [0.25, 0.3, 0, 0, 0][i], y + 0.12, z + [0.35, 0.5, 0, 0.5, 0.4][i]]), [-2.38, 0.6, -1.2]].map(([x, y, z]) => {
+  const lamps = [...house.lamps.map(([x, y, z], i) => [x + [0.25, 0.3, 0, 0, 0][i], y + 0.12, z + [0.35, 0.5, 0, 0.5, 0.4][i]]), [-2.38, 0.6, -1.2], [1, 2.9, 17.6]].map(([x, y, z]) => {
     const l = new THREE.PointLight('#ffbf73', 0, 8, 1.6);
     l.position.set(x, y, z);
     scene.add(l);
@@ -84,8 +86,6 @@ export function createView(canvas, box) {
   let kidKey = '';
   let grown = null;
   let grownKey = '';
-  const nena = makePerson({ skin: 3, hair: 0, style: 'curly', outfit: 'dress', top: 4, bottom: 1, extra: 'none' }, true);
-  scene.add(nena.root);
   const dog = makeDog();
   scene.add(dog.root);
 
@@ -118,6 +118,7 @@ export function createView(canvas, box) {
   const cam = vec(0, 6, 12);
   const focus = vec();
   let fresh = true;
+  let near = 8.5; // how far back the camera is right now
   let last = '';
   let t = 0;
   const w = vec();
@@ -178,7 +179,7 @@ export function createView(canvas, box) {
       mood = 'smile';
     } else if (a) {
       pose = poseFor(a.pose, a.t, kid.P);
-      mood = ['eat', 'eatSit', 'brush'].includes(a.pose) ? (Math.sin(t * 12) > 0 ? 'open' : 'smile') : ['swing', 'wave', 'shake'].includes(a.pose) ? 'open' : 'smile';
+      mood = ['eat', 'eatSit', 'brush'].includes(a.pose) ? (Math.sin(t * 12) > 0 ? 'open' : 'smile') : ['swing', 'wave', 'shake', 'dance', 'hang', 'hop', 'saddle', 'skip', 'batter'].includes(a.pose) ? 'open' : 'smile';
       if (a.pose === 'lie' || a.pose === 'hug') shut = true;
       if (c.swing) {
         // Sit on the seat and turn with the ropes.
@@ -188,6 +189,10 @@ export function createView(canvas, box) {
         const go = Math.max(-1, Math.min(1, c.swing.v * 0.6));
         pose = { ...pose, lk: 0.9 - go * 0.8, rk: 0.9 - go * 0.8, lean: -go * 0.22 };
       }
+    } else if (g.riding) {
+      kid.root.rotation.y = c.yaw + (c.trick || 0) * Math.PI * 2;
+      pose = poseFor('ride', c.stride * 5, kid.P);
+      mood = c.speed > 4 ? 'open' : 'smile';
     } else if (!c.ground) {
       pose = { la: -0.5, ra: -0.5, lz: 1.15, rz: 1.15, le: -0.3, re: -0.3, ll: -0.75, lk: 1.0, rl: 0.25, rk: 0.7, lean: 0.08 };
       mood = 'open';
@@ -195,11 +200,13 @@ export function createView(canvas, box) {
       pose = stridePose(c.stride, c.speed, kid.P);
       if (c.speed > 3.4) mood = 'open';
     } else pose = poseFor('idle', t, kid.P);
-    if (!a && !modelling) {
+    if (!a && !modelling && !g.riding) {
       // Needs show in the body.
       if (low.includes('energy')) pose = { ...pose, lean: (pose.lean || 0) + 0.2, nod: 0.3, la: 0.1, ra: 0.1 };
       if (low.includes('food')) pose = { ...pose, la: -0.55, ra: -0.55, le: -1.6, re: -1.6, lz: -0.25, rz: -0.25 };
       if (low.includes('fun') || low.includes('love')) pose = { ...pose, nod: 0.32 };
+      if (g.game?.count > 0) pose = { la: -1.9, ra: -1.9, le: -1.9, re: -1.9, lz: -0.3, rz: -0.3, nod: 0.25 }; // no peeking
+      if (g.tool && !c.hold) pose = { ...pose, ra: -1.15, re: -0.5, rz: 0.05 };
       if (c.hold) pose = { ...pose, la: -0.95, ra: -0.95, le: -0.75, re: -0.75, lz: -0.12, rz: -0.12 };
     }
     kid.set({ ...pose, squash: c.squash }, a || modelling ? rate : 1 - Math.exp(-dt * 20));
@@ -237,7 +244,7 @@ export function createView(canvas, box) {
       else mangoes[4].position.copy(inHands);
     }
     for (const [pose, [m, hands]] of Object.entries(props)) {
-      m.visible = c.act?.pose === pose && !(pose === 'eat' && c.hold);
+      m.visible = c.act?.pose === pose && !(pose === 'eat' && (c.hold || c.act.food)) && !(pose === 'pour' && c.act.id === 'ducks');
       if (!m.visible) continue;
       if (hands === 2) m.position.copy(inHands);
       else kid.hands[1].getWorldPosition(m.position);
@@ -252,7 +259,7 @@ export function createView(canvas, box) {
     grown.root.rotation.y = p.yaw;
     const pose = p.hug > 0 ? poseFor('hugged', t, grown.P) : p.speed > 0.1 ? stridePose(p.stride, p.speed, grown.P) : poseFor(p.pose, t, grown.P);
     grown.set(pose, 1 - Math.exp(-dt * 9));
-    grown.face(g.say && Math.sin(t * 14) > 0 ? 'open' : 'smile', dt, p.hug > 0);
+    grown.face(g.say && !g.say.who && Math.sin(t * 14) > 0 ? 'open' : 'smile', dt, p.hug > 0);
     const sweeping = p.pose === 'sweep' && !p.speed && p.hug <= 0;
     broom.visible = sweeping;
     if (sweeping) {
@@ -260,14 +267,6 @@ export function createView(canvas, box) {
       between(grown, broom.position);
       broom.rotation.set(0.25, p.yaw, Math.sin(t * 2.6) * 0.25);
     }
-    // The neighbour potters about across the road, and waves back.
-    const waving = g.kid.act?.id === 'gate';
-    const stroll = Math.sin(t * 0.09) * 7;
-    const pace = Math.cos(t * 0.09) * 0.63;
-    nena.root.position.set(waving ? nena.root.position.x : 1 + stroll, 0, 25.4);
-    nena.root.rotation.y = waving ? Math.atan2(g.kid.x - nena.root.position.x, g.kid.z - 25.4) : pace > 0 ? Math.PI / 2 : -Math.PI / 2;
-    nena.set(waving ? poseFor('wave', t, nena.P) : stridePose((stroll / 1.1) * Math.sign(pace || 1), 0.7, nena.P), 1 - Math.exp(-dt * 10));
-    nena.face(waving ? 'open' : 'smile', dt);
   }
 
   const high = new THREE.Color();
@@ -301,7 +300,8 @@ export function createView(canvas, box) {
     const step = 34 / 2048;
     sun.target.position.set(Math.round(focus.x / step) * step, 0, Math.round(focus.z / step) * step);
     sun.position.copy(sun.target.position).addScaledVector(sunDir, 42);
-    lamps.forEach((l, n) => (l.intensity = n === 5 ? (g.fort ? 1.2 : 0) : night * [3, 5, 6, 4.5, 5][n]));
+    lamps.forEach((l, n) => (l.intensity = n === 5 ? (g.fort ? 1.2 : 0) : night * [3, 5, 6, 4.5, 5, 0, 9][n]));
+    lamps[6].position.x = town.lampNear(focus.x);
     return { night, wet };
   }
 
@@ -327,10 +327,18 @@ export function createView(canvas, box) {
       let [x, y, z] = [c.x, c.y, c.z];
       if (c.swing) z = SWING.z;
       focus.set(x, y, z);
-      const { yaw, pitch, dist } = g.cam;
+      const { yaw, pitch } = g.cam;
+      let { dist } = g.cam;
       v.set(x, y * 0.5 + 0.75, z);
+      if (g.talk) {
+        // Lean in on the two of them, above the words.
+        const p = g.people.find((q) => q.id === g.talk.who);
+        v.set((x + p.x) / 2, 0.35, (z + p.z) / 2);
+        dist = Math.min(dist, 5.6);
+      }
+      near = fresh ? dist : near + (dist - near) * (1 - Math.exp(-dt * 7));
       at.lerp(v, fresh ? 1 : 1 - Math.exp(-dt * 9));
-      cam.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(dist).add(at);
+      cam.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(near).add(at);
       cam.y = Math.max(0.5, cam.y);
       rate = 1;
     }
@@ -355,7 +363,7 @@ export function createView(canvas, box) {
   return {
     render(g, dt) {
       t += dt;
-      if (g.screen === 'pause' || g.screen === 'evening') dt = 0.0001;
+      if (g.screen === 'pause' || g.screen === 'evening' || g.screen === 'book') dt = 0.0001;
       dress(g);
       const modelling = g.screen === 'create' || g.screen === 'dress';
       moveKid(g, dt, modelling);
@@ -367,6 +375,8 @@ export function createView(canvas, box) {
       const peek = g.screen !== 'title' && g.screen !== 'create' && (indoors(focus.x, focus.z) || crosses());
       house.update(g, dt, t, camera.position, focus, peek, night);
       yard.update(g, dt, t, camera.position, focus);
+      kid.root.updateMatrixWorld(true);
+      town.update(g, dt, t, camera.position, focus, kid, night);
       effects.update(g, dt, t, { cam: camera.position, focus, sun: sunDir, high, low: edge, night, grey: wet, bubbles: bubblesOn(g) });
       renderer.render(scene, camera);
     },
@@ -379,9 +389,11 @@ export function createView(canvas, box) {
         fit();
       }
     },
-    /** Where the parent's head is on screen, 0 to 1, or null when out of view. */
-    parentAt(g) {
-      w.set(g.parent.x, 1.95, g.parent.z).project(camera);
+    /** Where the head of whoever is talking is on screen, 0 to 1, or null when out of view. */
+    speakerAt(g) {
+      const p = g.people.find((q) => q.id === g.say?.who);
+      const who = p || g.parent;
+      w.set(who.x, p && (p.id === 'bea' || p.id === 'tonton') ? 1.4 : p?.pose === 'sit' ? 1.6 : 1.95, who.z).project(camera);
       return w.z < 1 && Math.abs(w.x) < 0.86 && w.y > -0.6 && w.y < 0.72 ? [(w.x + 1) / 2, (1 - w.y) / 2] : null;
     },
     dispose() {
