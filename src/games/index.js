@@ -3,10 +3,12 @@ import PetJump from './petjump/PetJump.jsx';
 import { drawCover as petjumpCover } from './petjump/draw/menu.js';
 import { drawCover as hollowstagCover } from './hollowstag/cover.js';
 import { drawCover as pabilisanCover } from './pabilisan/cover.js';
+import { drawCover as bantayCover } from './bantay/cover.js';
 
 // Loaded only when opened, because they bring Three.js with them.
 const HollowStag = lazy(() => import('./hollowstag/HollowStag.jsx'));
 const Pabilisan = lazy(() => import('./pabilisan/Pabilisan.jsx'));
+const Bantay = lazy(() => import('./bantay/Bantay.jsx'));
 
 // The catalogue. To add a game: give it a folder here and an entry below.
 //   path       where it lives, e.g. /game-2
@@ -33,5 +35,12 @@ export const GAMES = [
     blurb: 'Sunset racing on a coast road. Beat your own ghost, or race a friend in split screen.',
     Component: Pabilisan,
     drawCover: pabilisanCover,
+  },
+  {
+    path: '/game-4',
+    name: 'Bantay',
+    blurb: 'A one-player military shooter. Fit out your rifle, then hold a flooded depot against eight waves of bots.',
+    Component: Bantay,
+    drawCover: bantayCover,
   },
 ];
